@@ -33,6 +33,8 @@ export const buckets = sqliteTable('buckets', {
   currentSpent: integer('current_spent').notNull().default(0),
   /** Day of month (1–28) the cycle resets on. */
   resetDay: integer('reset_day').notNull().default(1),
+  /** Start (epoch ms) of the budget cycle `current_spent` belongs to. Null until first rolled. */
+  cycleStartedAt: integer('cycle_started_at'),
   color: text('color').notNull(),
   icon: text('icon').notNull().default('tag'),
 });

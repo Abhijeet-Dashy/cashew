@@ -11,13 +11,15 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 
+import { ImpactToast } from '@/components/impact-toast';
 import { AppText } from '@/components/ui/app-text';
 import { Colors } from '@/constants/theme';
 import { db } from '@/db/client';
+import { rollBucketCycles } from '@/db/services';
 import { selectIsOnboarded, useBudgetStore } from '@/store/budget-store';
 
 import migrations from '../../drizzle/migrations';
@@ -46,7 +48,17 @@ export default function RootLayout() {
 
   // Only read from SQLite once the schema is guaranteed to exist.
   useEffect(() => {
-    if (migrated) refresh();
+    if (!migrated) return;
+    // Start a fresh budget cycle for any bucket whose reset day has passed, then load.
+    rollBucketCycles();
+    refresh();
+    // …and again whenever the app comes back to the foreground (it may have been days).
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        if (rollBucketCycles() > 0) refresh();
+      }
+    });
+    return () => sub.remove();
   }, [migrated, refresh]);
 
   const ready = fontsLoaded && migrated && hydrated;
@@ -77,11 +89,21 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.canvas } }}>
           <Stack.Protected guard={onboarded}>
             <Stack.Screen name="(tabs)" />
+            {/* Sheets draw their own backdrop and spring animation. */}
+            <Stack.Screen name="quick-add" options={{ presentation: 'transparentModal', animation: 'none' }} />
+            <Stack.Screen name="account-editor" options={{ presentation: 'transparentModal', animation: 'none' }} />
+            <Stack.Screen name="bucket-editor" options={{ presentation: 'transparentModal', animation: 'none' }} />
+            <Stack.Screen name="split-editor" options={{ presentation: 'transparentModal', animation: 'none' }} />
+            <Stack.Screen name="settle" options={{ presentation: 'transparentModal', animation: 'none' }} />
+            <Stack.Screen name="person/[id]" />
+            <Stack.Screen name="backup" />
+            <Stack.Screen name="transaction/[id]" options={{ presentation: 'modal' }} />
           </Stack.Protected>
           <Stack.Protected guard={!onboarded}>
             <Stack.Screen name="onboarding" />
           </Stack.Protected>
         </Stack>
+        <ImpactToast />
       </ThemeProvider>
     </GestureHandlerRootView>
   );

@@ -1,0 +1,1 @@
+ALTER TABLE `buckets` ADD `cycle_started_at` integer;

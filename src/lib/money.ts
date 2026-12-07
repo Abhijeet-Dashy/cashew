@@ -36,6 +36,17 @@ export function formatINR(paise: number, opts: { sign?: boolean } = {}): string 
 }
 
 /**
+ * Live display for an in-progress typed amount: groups the whole part the Indian way while
+ * preserving a trailing "." or partial decimals as typed ("1250." → "1,250.").
+ */
+export function formatAmountInput(raw: string): string {
+  if (raw === '') return '0';
+  const [intPart = '0', decPart] = raw.split('.');
+  const grouped = groupIndian(intPart);
+  return decPart === undefined ? grouped : `${grouped}.${decPart}`;
+}
+
+/**
  * Parses a user-typed amount string ("1250", "1,250.5") into paise.
  * Returns null for empty / invalid / zero input so callers can disable Save.
  */

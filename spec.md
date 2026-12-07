@@ -128,3 +128,30 @@ Do not dump everything in one unverified pass. Implement and verify sequentially
 4. **Phase 4 (Intelligence & Portability):** Safe-to-Spend weekly/daily calculator, Burn-Rate alerts, Monthly Insights charts, and CSV/JSON Export & Restore.
 
 Before writing code, briefly confirm the folder structure and Drizzle schema, then begin Phase 1.
+
+# Mandatory Rule: Automated Math Verification for All Financial Logic
+
+From this point forward, **every** feature or bug fix that touches balances, budgets, splits, settlements, transfers, Safe-to-Spend, burn-rate alerts, or analytics totals is **not complete** until you write and run automated mathematical test cases proving the numbers are exact.
+
+### 1. Keep Financial Math Testable
+- Isolate core calculation and state-transition logic into pure TypeScript functions (e.g., `src/core/accounting.ts`, `src/core/analytics.ts`) separate from React UI components so tests run in milliseconds via Node/Vitest/Jest without needing a simulator.
+
+### 2. Required Test Matrix (Write These Automatically for Each Feature)
+For every calculation feature you build or modify, add a dedicated test file (`*.test.ts`) that asserts **exact** starting, intermediate, and ending states across:
+- **Happy Path:** Standard single-step calculation.
+- **Multi-Step Sequences:** Chained operations (e.g., Expense → Partial Repayment → Cross-Offset Borrow → Final Settlement) verifying cumulative state, not just isolated steps.
+- **Conservation & Non-Double-Counting Invariants:**
+  - `Real Account` delta matches actual cash in/out.
+  - `Virtual Bucket` delta reflects true net spend (never double-deducted on borrowed repayment; properly credited back on lent repayment/offset).
+  - Transfers change *only* the two involved accounts or two involved buckets, with `0` impact on total expenses or analytics.
+  - `Before → After` snapshots match the exact pre- and post-mutation values.
+- **Edge Cases & Guardrails:**
+  - Odd/repeating division (e.g., `₹100` split 3 ways: `33.33 + 33.33 + 33.34 = 100.00` with zero penny drift).
+  - Partial amounts, overpayments (must reject), `₹0` or negative inputs (must reject).
+  - Boundary dates (Day 1 of month, last day of month, 0 days left) for Safe-to-Spend and Burn-Rate calculations.
+
+### 3. Definition of Done (No Exceptions)
+Before reporting a task or phase as complete:
+1. Run the test suite (e.g., `npx vitest run` or `npm test`) and `npx tsc --noEmit`.
+2. If a test fails, fix the logic—**never** weaken the assertion to match buggy math.
+3. Include a brief summary in your response listing the exact scenarios tested and confirming all tests passed.
