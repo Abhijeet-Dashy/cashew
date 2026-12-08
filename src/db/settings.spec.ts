@@ -283,6 +283,7 @@ describe('backup & restore carry the settings', () => {
   const custom = {
     displayName: 'Asha', cycleResetDay: 9, surfaceTheme: 'charcoal', accentColor: '#B3A7D6',
     hapticsEnabled: false, showImpactToast: false, stackFrontOrder: 'last', defaultAccountMode: '2',
+    hideAccountTotal: true,
   } as const;
 
   beforeEach(() => {

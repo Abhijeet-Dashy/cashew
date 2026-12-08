@@ -3,6 +3,7 @@
  * layer applies `planStreamReceived` atomically.
  */
 import { FinanceError, assertAmount, planIncome, type AccountState, type IncomePlan } from './accounting';
+import { formatINR } from './money';
 
 export type StreamRecurrence = 'recurring' | 'one_time';
 
@@ -54,6 +55,45 @@ export function planStreamReceived(stream: StreamState, account: AccountState, n
   return { ...income, lastReceivedAt: now.getTime(), isCompleted: stream.recurrence === 'one_time' };
 }
 
+export type StreamTransferPlan = {
+  newFromAmount: number;
+  newToAmount: number;
+  snapshot: {
+    fromStreamAmountBefore: number;
+    fromStreamAmountAfter: number;
+    toStreamAmountBefore: number;
+    toStreamAmountAfter: number;
+  };
+};
+
+/**
+ * Source → Source: moves allocation only — no account or category is involved. The source has to
+ * keep something, because a stream's amount must stay above zero.
+ */
+export function planStreamTransfer(
+  from: { id: number; name: string; amount: number },
+  to: { id: number; amount: number },
+  amount: number,
+): StreamTransferPlan {
+  if (from.id === to.id) throw new FinanceError('Pick two different sources.');
+  assertAmount(amount);
+  if (amount >= from.amount) {
+    throw new FinanceError(`Move less than ${formatINR(from.amount)} — ${from.name} has to keep something.`);
+  }
+  const newFromAmount = from.amount - amount;
+  const newToAmount = to.amount + amount;
+  return {
+    newFromAmount,
+    newToAmount,
+    snapshot: {
+      fromStreamAmountBefore: from.amount,
+      fromStreamAmountAfter: newFromAmount,
+      toStreamAmountBefore: to.amount,
+      toStreamAmountAfter: newToAmount,
+    },
+  };
+}
+
 /** Validates a stream's editable fields. Returns the cleaned expected day. */
 export function validateStream(input: {
   name: string;
@@ -93,14 +133,26 @@ export function recurrenceLabel(s: Pick<StreamState, 'recurrence' | 'expectedDay
 // Spending progress & dates for the Home card
 // ---------------------------------------------------------------------------------------
 
-export type StreamTxLike = { type: string; amount: number; streamId: number | null; timestamp: number };
+export type StreamTxLike = {
+  type: string;
+  amount: number;
+  streamId: number | null;
+  timestamp: number;
+  /** Creation order, and the two ends of a source transfer. */
+  id?: number;
+  fromStreamId?: number | null;
+  toStreamId?: number | null;
+};
 /** Money coming back against a stream-tagged split (a friend paying you back). */
 export type StreamCredit = { amount: number; timestamp: number };
 
 export type StreamProgress = {
   /** NET spent in the window: the stream's expenses minus repayments credited back. */
   spent: number;
-  /** What was actually received in the window, or the expected amount if nothing has arrived yet. */
+  /**
+   * What was actually received in the window (adjusted by later source transfers), or the expected
+   * amount if nothing has arrived yet.
+   */
   total: number;
   /** spent / total, clamped to 0–1 for the bar. */
   fraction: number;
@@ -197,6 +249,20 @@ export function timeline(w: StreamWindow, now: Date): Timeline | null {
   return { fraction, daysLeft: Math.max(0, Math.ceil((w.end - t) / DAY_MS)) };
 }
 
+/** Net allocation moved into (+) or out of (−) a stream after its first receipt in the window. */
+function transferredSince(streamId: number, txs: readonly StreamTxLike[], w: StreamWindow): number {
+  const receipts = txs.filter((t) => t.type === 'income' && t.streamId === streamId && inWindow(t.timestamp, w));
+  // creation order (id), not the editable timestamp: it is what decides which amount a receipt used
+  const firstReceipt = Math.min(...receipts.map((t) => t.id ?? Infinity));
+  let net = 0;
+  for (const t of txs) {
+    if (t.type !== 'transfer' || (t.id ?? 0) <= firstReceipt || !inWindow(t.timestamp, w)) continue;
+    if (t.toStreamId === streamId) net += t.amount;
+    else if (t.fromStreamId === streamId) net -= t.amount;
+  }
+  return net;
+}
+
 /**
  * How much of a stream's money has been spent. Money moves only through the normal income and
  * expense transactions — this reads the ones tagged with the stream, and subtracts friends'
@@ -226,7 +292,10 @@ export function streamProgress(
   // a one-time stream received before it was linked to transactions still shows its date
   if (receivedAt === null && !recurring) receivedAt = stream.lastReceivedAt;
 
-  const total = received > 0 ? received : stream.amount;
+  // Before any receipt, a source transfer already shows in `stream.amount`. Once money has arrived
+  // the total comes from the receipts instead, so transfers made AFTER the first one are applied here
+  // (earlier ones are already inside what was received).
+  const total = received > 0 ? Math.max(0, received + transferredSince(stream.id, txs, w)) : stream.amount;
   return {
     spent,
     total,

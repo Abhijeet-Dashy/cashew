@@ -8,6 +8,7 @@ import { Colors } from '@/constants/theme';
 import type { Transaction } from '@/db/schema';
 import { formatTime } from '@/lib/dates';
 import { settlementFlow } from '@/lib/ledger';
+import { streamTransferLabel, transferKind } from '@/lib/transfers';
 import { useLookups } from '@/store/lookups';
 
 /** Fold-style row: icon badge, title + subtle context line, right-aligned tabular amount. */
@@ -26,9 +27,17 @@ export function TransactionRow({ tx }: { tx: Transaction }) {
   // A friend paid your share: logged as owed, nothing has left any account or category yet.
   const borrowed = tx.type === 'expense' && tx.accountId === null;
 
+  const transfer = tx.type === 'transfer' ? transferKind(tx) : null;
+  // A source transfer is titled from the live stream names, so renames show up.
+  const title = transfer === 'sources' ? streamTransferLabel(tx, lookups.names.stream) : tx.title;
+
   let context: string;
-  if (tx.type === 'transfer') {
-    context = tx.toAccountId !== null ? `${account?.name ?? '?'} → ${toAccount?.name ?? '?'}` : `${category?.name ?? '?'} → ${toCategory?.name ?? '?'}`;
+  if (transfer === 'sources') {
+    context = 'Between sources';
+  } else if (transfer === 'accounts') {
+    context = `${account?.name ?? '?'} → ${toAccount?.name ?? '?'}`;
+  } else if (transfer === 'categories') {
+    context = `${category?.name ?? '?'} → ${toCategory?.name ?? '?'}`;
   } else if (tx.type === 'expense') {
     // No account = a friend paid your share (borrowed); isSplit with an account = you paid for others.
     const tag = borrowed ? 'Owed, not paid yet' : tx.isSplit ? 'Split' : null;
@@ -58,7 +67,7 @@ export function TransactionRow({ tx }: { tx: Transaction }) {
       {badge}
       <View className="flex-1">
         <AppText className="font-semibold" numberOfLines={1}>
-          {tx.title}
+          {title}
         </AppText>
         <AppText variant="caption" numberOfLines={1}>
           {context}

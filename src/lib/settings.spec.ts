@@ -27,6 +27,7 @@ describe('defaults', () => {
       showImpactToast: true,
       stackFrontOrder: 'first',
       defaultAccountMode: 'last_used',
+      hideAccountTotal: false,
     });
   });
 
@@ -77,6 +78,7 @@ describe('validation', () => {
     expect(out).toEqual({
       displayName: 'Asha', cycleResetDay: 1, surfaceTheme: 'charcoal', accentColor: '#F5F5F5',
       hapticsEnabled: false, showImpactToast: true, stackFrontOrder: 'last', defaultAccountMode: '7',
+      hideAccountTotal: false,
     });
   });
 });

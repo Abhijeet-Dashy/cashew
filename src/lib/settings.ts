@@ -19,6 +19,8 @@ export type AppSettings = {
   stackFrontOrder: StackFrontOrder;
   /** `'last_used'`, or a pinned account id as text. */
   defaultAccountMode: string;
+  /** Show •••• instead of the total Accounts balance on Home. */
+  hideAccountTotal: boolean;
 };
 
 export const DEFAULT_SETTINGS: Readonly<AppSettings> = {
@@ -30,6 +32,7 @@ export const DEFAULT_SETTINGS: Readonly<AppSettings> = {
   showImpactToast: true,
   stackFrontOrder: 'first',
   defaultAccountMode: 'last_used',
+  hideAccountTotal: false,
 };
 
 export const DISPLAY_NAME_MAX = 30;
@@ -117,7 +120,7 @@ export function validateSettingsPatch(patch: Partial<AppSettings>): Partial<AppS
     if (!isHexColor(patch.accentColor)) throw new FinanceError('That isn’t a valid accent colour.');
     out.accentColor = patch.accentColor.toUpperCase();
   }
-  for (const key of ['hapticsEnabled', 'showImpactToast'] as const) {
+  for (const key of ['hapticsEnabled', 'showImpactToast', 'hideAccountTotal'] as const) {
     if (patch[key] !== undefined) {
       if (typeof patch[key] !== 'boolean') throw new FinanceError('That setting must be on or off.');
       out[key] = patch[key];

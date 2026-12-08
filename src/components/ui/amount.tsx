@@ -22,13 +22,15 @@ type AmountProps = Omit<AppTextProps, 'children'> & {
   tone?: Tone;
   /** Prefix positive values with "+". */
   signed?: boolean;
+  /** Draws •••• instead of the figure, in the same type and line height so nothing shifts. */
+  masked?: boolean;
 };
 
 /**
  * Every rupee amount in the app goes through here: Indian grouping, tabular Fraunces digits,
  * and the paise (".62") drawn lighter than the rupees.
  */
-export function Amount({ paise, tone = 'neutral', signed, variant = 'body', className = '', style, ...rest }: AmountProps) {
+export function Amount({ paise, tone = 'neutral', signed, masked, variant = 'body', className = '', style, ...rest }: AmountProps) {
   const { whole, fraction } = splitAmount(formatINR(paise, { sign: signed }));
   // a colour passed in className wins over the tone's; never both
   const classes = hasTextColor(className) ? className : `${toneClass[tone]} ${className}`;
@@ -38,9 +40,15 @@ export function Amount({ paise, tone = 'neutral', signed, variant = 'body', clas
   // and it is wide: a big balance shrinks to fit a narrow phone instead of breaking mid-number
   const heroFit = variant === 'hero' ? ({ numberOfLines: 1, adjustsFontSizeToFit: true } as const) : null;
   return (
-    <AppText variant={variant} className={classes} style={[bold ? Typography.figureBold : Typography.figure, heroLine, style]} {...heroFit} {...rest}>
-      {whole}
-      {fraction ? <Text style={{ color: fadeHex(amountColor(classes, tone, variant)) }}>{fraction}</Text> : null}
+    <AppText
+      variant={variant}
+      className={classes}
+      style={[bold ? Typography.figureBold : Typography.figure, heroLine, style]}
+      accessibilityLabel={masked ? 'Amount hidden' : undefined}
+      {...heroFit}
+      {...rest}>
+      {masked ? '••••' : whole}
+      {fraction && !masked ? <Text style={{ color: fadeHex(amountColor(classes, tone, variant)) }}>{fraction}</Text> : null}
     </AppText>
   );
 }

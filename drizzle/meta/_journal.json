@@ -43,6 +43,13 @@
       "when": 1796729739789,
       "tag": "0005_card_style",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796737291203,
+      "tag": "0006_source_transfers_privacy",
+      "breakpoints": true
     }
   ]
 }

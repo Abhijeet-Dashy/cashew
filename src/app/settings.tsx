@@ -179,6 +179,14 @@ export default function SettingsScreen() {
             value={settings.showImpactToast}
             onChange={(v) => change({ showImpactToast: v })}
           />
+          <RowDivider />
+          <SettingsToggle
+            icon="eye-off-outline"
+            label="Hide account total"
+            hint="Displays •••• instead of your total Accounts balance"
+            value={settings.hideAccountTotal}
+            onChange={(v) => change({ hideAccountTotal: v })}
+          />
         </SettingsGroup>
 
         {/* ── Data & backup ───────────────────────────────────────── */}

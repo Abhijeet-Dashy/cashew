@@ -91,7 +91,7 @@ export default function HomeScreen() {
   const recent = transactions.slice(0, RECENT_COUNT);
   const { owedToYou, youOwe } = usePeopleSummary();
   const now = useNow();
-  const { displayName, cycleResetDay, stackFrontOrder } = useSettingsStore((s) => s.settings);
+  const { displayName, cycleResetDay, stackFrontOrder, hideAccountTotal } = useSettingsStore((s) => s.settings);
   const alerts = burnAlerts([...categories.map(categoryItem), ...accountItems(accounts, cycleResetDay)], now);
 
   const toggleStreamStack = () => {
@@ -121,7 +121,7 @@ export default function HomeScreen() {
         <AppText variant="label" className="mb-2">
           Total in your accounts
         </AppText>
-        <Amount paise={total} variant="hero" className="mb-6" />
+        <Amount paise={total} variant="hero" className="mb-6" masked={hideAccountTotal} />
 
         <View className="mb-8 flex-row flex-wrap gap-2">
           <Pressable

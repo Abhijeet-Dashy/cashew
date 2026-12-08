@@ -4,12 +4,12 @@
  */
 
 export type ImpactRow = {
-  kind: 'account' | 'category';
+  kind: 'account' | 'category' | 'stream';
   label: string;
   /** Integer paise. */
   before: number;
   after: number;
-  /** Categories read as "left", accounts as plain balances. */
+  /** Categories read as "left", accounts and streams as plain amounts. */
   suffix: '' | 'left';
 };
 
@@ -20,11 +20,22 @@ type SnapshotLike = {
   accountBalanceAfter: number | null;
   categoryRemainingBefore: number | null;
   categoryRemainingAfter: number | null;
+  /** Source transfers only. */
+  fromStreamId?: number | null;
+  toStreamId?: number | null;
+  fromStreamAmountBefore?: number | null;
+  fromStreamAmountAfter?: number | null;
+  toStreamAmountBefore?: number | null;
+  toStreamAmountAfter?: number | null;
 };
 
 export function impactRows(
   tx: SnapshotLike,
-  names: { account: (id: number) => string | undefined; category: (id: number) => string | undefined },
+  names: {
+    account: (id: number) => string | undefined;
+    category: (id: number) => string | undefined;
+    stream?: (id: number) => string | undefined;
+  },
 ): ImpactRow[] {
   const rows: ImpactRow[] = [];
 
@@ -52,6 +63,15 @@ export function impactRows(
       after: tx.categoryRemainingAfter,
       suffix: 'left',
     });
+  }
+
+  const sides = [
+    [tx.fromStreamId, tx.fromStreamAmountBefore, tx.fromStreamAmountAfter],
+    [tx.toStreamId, tx.toStreamAmountBefore, tx.toStreamAmountAfter],
+  ] as const;
+  for (const [id, before, after] of sides) {
+    if (before == null || after == null) continue;
+    rows.push({ kind: 'stream', label: (id == null ? undefined : names.stream?.(id)) ?? 'None', before, after, suffix: '' });
   }
 
   return rows;

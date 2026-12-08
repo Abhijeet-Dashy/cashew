@@ -24,14 +24,13 @@ import {
   recordIncome,
   recordSplitExpense,
   transferBetweenAccounts,
-  transferBetweenCategories,
+  transferBetweenStreams,
 } from '@/db/services';
 import { useKeyboardOpen } from '@/hooks/use-keyboard';
 import type { Transaction } from '@/db/schema';
 import {
   FinanceError,
   planAccountTransfer,
-  planCategoryTransfer,
   planExpense,
   planIncome,
   assertAmount,
@@ -41,7 +40,7 @@ import { cardAccent, resolveCardColor } from '@/lib/card-style';
 import { resolveDefaultAccountId } from '@/lib/defaults';
 import type { ImpactRow } from '@/lib/impact';
 import { resolveLentShares } from '@/lib/ledger';
-import { streamProgress } from '@/lib/streams';
+import { planStreamTransfer, streamProgress } from '@/lib/streams';
 import { formatAmountInput, formatINR, parseAmountInput } from '@/lib/money';
 import { applyKey } from '@/lib/numpad';
 import { useBudgetStore } from '@/store/budget-store';
@@ -49,7 +48,7 @@ import { useSettingsStore } from '@/store/settings';
 import { useSplitDraft } from '@/store/split-draft';
 
 type Mode = 'expense' | 'income' | 'transfer';
-type TransferKind = 'accounts' | 'categories';
+type TransferMode = 'accounts' | 'sources';
 
 const MODES = [
   { value: 'expense', label: 'Expense' },
@@ -94,10 +93,10 @@ export default function QuickAddRoute() {
   // Optional: the income stream this spend comes out of (tags it; no extra money moves).
   const [streamId, setStreamId] = useState<number | null>(presetStream?.id ?? null);
 
-  const [kind, setKind] = useState<TransferKind>('accounts');
+  const [kind, setKind] = useState<TransferMode>('accounts');
   const [toAccountId, setToAccountId] = useState<number | null>(null);
-  const [fromCategoryId, setFromCategoryId] = useState<number | null>(null);
-  const [toCategoryId, setToCategoryId] = useState<number | null>(null);
+  const [fromStreamId, setFromStreamId] = useState<number | null>(presetStream?.id ?? null);
+  const [toStreamId, setToStreamId] = useState<number | null>(null);
 
   const draft = useSplitDraft((s) => s.draft);
   const setDraft = useSplitDraft((s) => s.setDraft);
@@ -115,8 +114,8 @@ export default function QuickAddRoute() {
   const toAccount = accounts.find((a) => a.id === toAccountId);
   const category = categories.find((b) => b.id === categoryId);
   const parentCategory = category?.parentCategoryId ? categories.find((c) => c.id === category.parentCategoryId) : undefined;
-  const fromCategory = categories.find((b) => b.id === fromCategoryId);
-  const toCategory = categories.find((b) => b.id === toCategoryId);
+  const fromStream = streams.find((st) => st.id === fromStreamId);
+  const toStream = streams.find((st) => st.id === toStreamId);
 
   const openPad = useCallback(() => {
     Keyboard.dismiss();
@@ -182,12 +181,13 @@ export default function QuickAddRoute() {
           ],
         };
       }
-      if (mode === 'transfer' && kind === 'categories' && fromCategory && toCategory) {
-        const plan = planCategoryTransfer(fromCategory, toCategory, amount);
+      if (mode === 'transfer' && kind === 'sources' && fromStream && toStream) {
+        const plan = planStreamTransfer(fromStream, toStream, amount);
         return {
+          note: 'This changes both stream amounts, including what “Received” credits next time.',
           rows: [
-            { kind: 'category', label: fromCategory.name, before: plan.snapshot.categoryRemainingBefore, after: plan.snapshot.categoryRemainingAfter, suffix: 'left' },
-            { kind: 'category', label: toCategory.name, before: (toCategory.monthlyLimit ?? 0) - toCategory.currentSpent, after: plan.newToLimit - toCategory.currentSpent, suffix: 'left' },
+            { kind: 'stream', label: fromStream.name, before: fromStream.amount, after: plan.newFromAmount, suffix: '' },
+            { kind: 'stream', label: toStream.name, before: toStream.amount, after: plan.newToAmount, suffix: '' },
           ],
         };
       }
@@ -197,7 +197,7 @@ export default function QuickAddRoute() {
     }
     return { rows: [] };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- personName only reads people
-  }, [amount, mode, kind, account, toAccount, category, fromCategory, toCategory, activeDraft, people]);
+  }, [amount, mode, kind, account, toAccount, category, fromStream, toStream, activeDraft, people]);
 
   // ---- What's needed before Save lights up ---------------------------------------------
   const canSave =
@@ -209,7 +209,7 @@ export default function QuickAddRoute() {
         ? !!account
         : kind === 'accounts'
           ? !!account && !!toAccount && account.id !== toAccount.id
-          : !!fromCategory && !!toCategory && fromCategory.id !== toCategory.id);
+          : !!fromStream && !!toStream && fromStream.id !== toStream.id);
 
   const cta = resolveCta({ mode, amount, hasCategory: !!category, canSave });
 
@@ -234,8 +234,8 @@ export default function QuickAddRoute() {
         tx = recordIncome({ amount, title: title.trim() || 'Income', accountId: account.id, timestamp });
       } else if (mode === 'transfer' && kind === 'accounts' && account && toAccount) {
         tx = transferBetweenAccounts({ amount, fromAccountId: account.id, toAccountId: toAccount.id, timestamp });
-      } else if (mode === 'transfer' && kind === 'categories' && fromCategory && toCategory) {
-        tx = transferBetweenCategories({ amount, fromCategoryId: fromCategory.id, toCategoryId: toCategory.id, timestamp });
+      } else if (mode === 'transfer' && kind === 'sources' && fromStream && toStream) {
+        tx = transferBetweenStreams({ amount, fromStreamId: fromStream.id, toStreamId: toStream.id, timestamp });
       } else {
         return;
       }
@@ -284,18 +284,18 @@ export default function QuickAddRoute() {
         )),
     );
 
-  const categoryChips = (selected: number | null, onSelect: (id: number) => void, exclude?: number | null, limitedOnly = false) =>
+  const streamChips = (selected: number | null, onSelect: (id: number) => void, exclude?: number | null) =>
     pills(
-      categories
-        .filter((b) => b.id !== exclude && (!limitedOnly || b.monthlyLimit !== null))
-        .map((b) => (
+      streams
+        .filter((st) => st.id !== exclude)
+        .map((st) => (
           <Chip
-            key={b.id}
-            label={b.name}
-            dotColor={b.color}
-            selected={b.id === selected}
-            onPress={() => onSelect(b.id)}
-            trailing={<AppText className={`text-xs ${b.id === selected ? 'text-textOnInverse/70' : 'text-muted'}`}>{b.monthlyLimit === null ? `${formatINR(b.currentSpent)} spent` : `${formatINR(b.monthlyLimit - b.currentSpent)} left`}</AppText>}
+            key={st.id}
+            label={st.name}
+            dotColor={cardAccent(resolveCardColor('stream', st))}
+            selected={st.id === selected}
+            onPress={() => onSelect(st.id)}
+            trailing={<AppText className={`text-xs ${st.id === selected ? 'text-textOnInverse/70' : 'text-muted'}`}>{formatINR(st.amount)}</AppText>}
           />
         )),
     );
@@ -320,7 +320,7 @@ export default function QuickAddRoute() {
         ? 'Money in'
         : kind === 'accounts'
           ? 'Between accounts'
-          : 'Between categories';
+          : 'Between sources';
 
   const splitSummary = activeDraft
     ? activeDraft.kind === 'borrowed'
@@ -400,10 +400,10 @@ export default function QuickAddRoute() {
           {mode === 'transfer' ? (
             <>
               <View className="mb-7">
-                <SegmentedControl
+                <SegmentedControl<TransferMode>
                   options={[
-                    { value: 'accounts', label: 'Between accounts' },
-                    { value: 'categories', label: 'Between categories' },
+                    { value: 'accounts', label: 'Accounts' },
+                    { value: 'sources', label: 'Sources' },
                   ]}
                   value={kind}
                   onChange={(k) => {
@@ -412,27 +412,37 @@ export default function QuickAddRoute() {
                   }}
                 />
                 <AppText variant="caption" className="mt-2">
-                  {kind === 'accounts' ? 'Moves money you hold — not counted as spending.' : 'Moves budget you haven’t spent yet — not counted as spending.'}
+                  {kind === 'accounts' ? 'Moves money you hold — not counted as spending.' : 'Moves allocation between streams — no account balance changes.'}
                 </AppText>
               </View>
-              {section(
-                'From',
-                kind === 'accounts'
-                  ? accountChips(accountId, (id) => {
+              {kind === 'accounts' ? (
+                <>
+                  {section(
+                    'From',
+                    accountChips(accountId, (id) => {
                       setAccountId(id);
                       if (toAccountId === id) setToAccountId(null);
-                    })
-                  : categoryChips(
-                      fromCategoryId,
-                      (id) => {
-                        setFromCategoryId(id);
-                        if (toCategoryId === id) setToCategoryId(null);
-                      },
-                      undefined,
-                      true,
-                    ),
+                    }),
+                  )}
+                  {section('To', accountChips(toAccountId, setToAccountId, accountId))}
+                </>
+              ) : streams.length < 2 ? (
+                <AppText variant="caption" className="mb-7">
+                  Add at least two streams to move money between sources.
+                </AppText>
+              ) : (
+                <>
+                  {section(
+                    'From source',
+                    streamChips(fromStreamId, (id) => {
+                      setFromStreamId(id);
+                      if (toStreamId === id) setToStreamId(null);
+                      setError(null);
+                    }),
+                  )}
+                  {section('To source', streamChips(toStreamId, setToStreamId, fromStreamId))}
+                </>
               )}
-              {section('To', kind === 'accounts' ? accountChips(toAccountId, setToAccountId, accountId) : categoryChips(toCategoryId, setToCategoryId, fromCategoryId, true))}
             </>
           ) : (mode === 'expense' && activeDraft?.kind !== 'borrowed') || mode === 'income' ? (
             section(mode === 'expense' ? 'Paid from' : 'Received in', accountChips(accountId, setAccountId))

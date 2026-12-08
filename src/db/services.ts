@@ -30,7 +30,7 @@ import { cycleInfo, cycleStart } from '@/lib/cycle';
 import { accountSpendEvents } from '@/lib/analytics';
 import type { CardKind } from '@/lib/card-style';
 import { isHex } from '@/lib/color';
-import { planStreamReceived, startOfDay, validateStream, type StreamRecurrence } from '@/lib/streams';
+import { planStreamReceived, planStreamTransfer, startOfDay, validateStream, type StreamRecurrence } from '@/lib/streams';
 import { formatINR } from '@/lib/money';
 import { DEFAULT_SETTINGS, sanitizeSettings, validateSettingsPatch, type AppSettings } from '@/lib/settings';
 import type { BackupData } from '@/lib/backup';
@@ -60,6 +60,12 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 function getAccount(tx: Tx, id: number): Account {
   const row = tx.select().from(accounts).where(eq(accounts.id, id)).get();
   if (!row) throw new FinanceError('That account no longer exists.');
+  return row;
+}
+
+function getStream(tx: Tx, id: number): Stream {
+  const row = tx.select().from(streams).where(eq(streams.id, id)).get();
+  if (!row) throw new FinanceError('That stream no longer exists.');
   return row;
 }
 
@@ -801,6 +807,42 @@ export function transferBetweenCategories(input: CategoryTransferInput): Transac
         title: input.title?.trim() || `${from.name} → ${to.name}`,
         categoryId: from.id,
         toCategoryId: to.id,
+        timestamp: input.timestamp,
+        ...plan.snapshot,
+      })
+      .returning()
+      .get();
+  });
+}
+
+export type StreamTransferInput = {
+  amount: number;
+  fromStreamId: number;
+  toStreamId: number;
+  timestamp?: number;
+};
+
+/**
+ * Source → Source. Moves allocation between two streams and logs it, atomically. No account or
+ * category is touched, so it never counts as money in or out.
+ */
+export function transferBetweenStreams(input: StreamTransferInput): Transaction {
+  return db.transaction((tx) => {
+    const from = getStream(tx, input.fromStreamId);
+    const to = getStream(tx, input.toStreamId);
+    const plan = planStreamTransfer(from, to, input.amount);
+
+    tx.update(streams).set({ amount: plan.newFromAmount }).where(eq(streams.id, from.id)).run();
+    tx.update(streams).set({ amount: plan.newToAmount }).where(eq(streams.id, to.id)).run();
+
+    return tx
+      .insert(transactions)
+      .values({
+        type: 'transfer',
+        amount: input.amount,
+        title: `${from.name} → ${to.name}`,
+        fromStreamId: from.id,
+        toStreamId: to.id,
         timestamp: input.timestamp,
         ...plan.snapshot,
       })

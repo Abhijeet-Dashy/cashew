@@ -10,10 +10,12 @@ import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { Colors } from '@/constants/theme';
+import { cardAccent, resolveCardColor } from '@/lib/card-style';
 import { formatWhen } from '@/lib/dates';
 import { impactRows } from '@/lib/impact';
 import { settlementFlow } from '@/lib/ledger';
 import { formatINR } from '@/lib/money';
+import { findSource, streamTransferLabel, transferKind } from '@/lib/transfers';
 import { useBudgetStore } from '@/store/budget-store';
 import { useLookups } from '@/store/lookups';
 
@@ -30,12 +32,31 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** A stream as an accent dot and its current name; "None" when unlinked or since deleted. */
+function SourceRow({ label, streamId }: { label: string; streamId: number | null }) {
+  const stream = useBudgetStore((s) => findSource(s.streams, streamId));
+  return (
+    <View className="flex-row items-center justify-between py-2.5">
+      <AppText variant="caption">{label}</AppText>
+      {stream ? (
+        <View className="ml-4 flex-shrink flex-row items-center gap-1.5 rounded-full border border-border bg-elevated px-2.5 py-1">
+          <View style={{ backgroundColor: cardAccent(resolveCardColor('stream', stream)) }} className="h-2 w-2 rounded-full" />
+          <AppText className="flex-shrink font-medium text-sm" numberOfLines={1}>
+            {stream.name}
+          </AppText>
+        </View>
+      ) : (
+        <AppText className="ml-4 font-medium text-sm text-muted">None</AppText>
+      )}
+    </View>
+  );
+}
+
 export default function TransactionDetail() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const tx = useBudgetStore((s) => s.transactions.find((t) => String(t.id) === id));
   const lookups = useLookups();
-  const streamName = useBudgetStore((s) => s.streams.find((x) => x.id === tx?.streamId)?.name ?? 'Deleted stream');
   const people = useBudgetStore((s) => s.people);
   const ledger = useBudgetStore((s) => s.ledgerEntries);
 
@@ -67,7 +88,8 @@ export default function TransactionDetail() {
   const category = lookups.category(tx.categoryId);
   const toCategory = lookups.category(tx.toCategoryId);
   const rows = impactRows(tx, lookups.names);
-  const isCategoryTransfer = tx.type === 'transfer' && tx.toCategoryId !== null;
+  const transfer = tx.type === 'transfer' ? transferKind(tx) : null;
+  const title = transfer === 'sources' ? streamTransferLabel(tx, lookups.names.stream) : tx.title;
   const flow = tx.type === 'settlement' ? settlementFlow(tx.accountBalanceBefore, tx.accountBalanceAfter) : 'even';
   const settledIn = flow === 'in';
   // Ledger entries created by this expense (split → lent, friend-paid → borrowed).
@@ -89,7 +111,7 @@ export default function TransactionDetail() {
             <IconBadge glyph="swap-horizontal" color={Colors.muted} size={64} />
           )}
           <AppText className="mt-4 text-center font-semibold" numberOfLines={2}>
-            {tx.title}
+            {title}
           </AppText>
           {tx.type === 'expense' && tx.accountId === null ? (
             <Amount paise={tx.amount} variant="hero" className="mt-1 text-muted" />
@@ -123,13 +145,19 @@ export default function TransactionDetail() {
         </AppText>
         <Card className="py-2">
           <DetailRow label="Type" value={TYPE_LABEL[tx.type]} />
-          {tx.type === 'transfer' && !isCategoryTransfer ? (
+          {transfer === 'accounts' ? (
             <>
               <DetailRow label="From" value={account?.name ?? '—'} />
               <DetailRow label="To" value={toAccount?.name ?? '—'} />
             </>
           ) : null}
-          {isCategoryTransfer ? (
+          {transfer === 'sources' ? (
+            <>
+              <SourceRow label="From source" streamId={tx.fromStreamId} />
+              <SourceRow label="To source" streamId={tx.toStreamId} />
+            </>
+          ) : null}
+          {transfer === 'categories' ? (
             <>
               <DetailRow label="From category" value={category?.name ?? '—'} />
               <DetailRow label="To category" value={toCategory?.name ?? '—'} />
@@ -139,7 +167,7 @@ export default function TransactionDetail() {
             <>
               <DetailRow label="Category" value={lookups.categoryLabel(tx.categoryId) ?? '—'} />
               {account ? <DetailRow label="Paid from" value={account.name} /> : <DetailRow label="Paid from" value="A friend paid — not charged yet" />}
-              {tx.streamId !== null ? <DetailRow label="From stream" value={streamName} /> : null}
+              <SourceRow label="Source" streamId={tx.streamId} />
               {tx.isSplit && tx.userShareAmount !== null ? <DetailRow label="Your share" value={formatINR(tx.userShareAmount)} /> : null}
             </>
           ) : null}
@@ -149,7 +177,12 @@ export default function TransactionDetail() {
               {category ? <DetailRow label={flow === 'out' ? 'Charged to' : 'Credited back to'} value={lookups.categoryLabel(tx.categoryId) ?? category.name} /> : null}
             </>
           ) : null}
-          {tx.type === 'income' ? <DetailRow label="Received in" value={account?.name ?? '—'} /> : null}
+          {tx.type === 'income' ? (
+            <>
+              <DetailRow label="Received in" value={account?.name ?? '—'} />
+              <SourceRow label="Source" streamId={tx.streamId} />
+            </>
+          ) : null}
         </Card>
 
         {entries.length > 0 ? (
@@ -175,7 +208,9 @@ export default function TransactionDetail() {
 
         {tx.type === 'transfer' ? (
           <AppText variant="caption" className="mt-4 text-center">
-            Transfers move money you already have, so they don’t count as spending.
+            {transfer === 'sources'
+              ? 'Moves allocation between sources. No account balance changes, and nothing counts as money in or out.'
+              : 'Transfers move money you already have, so they don’t count as spending.'}
           </AppText>
         ) : null}
       </ScrollView>

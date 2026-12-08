@@ -8,7 +8,7 @@ import { isHex } from './color';
 import { sanitizeSettings } from './settings';
 
 export const BACKUP_APP = 'budget-tracker';
-export const BACKUP_VERSION = 5;
+export const BACKUP_VERSION = 6;
 
 type Row = Record<string, unknown>;
 
@@ -74,6 +74,10 @@ const SCHEMA: Record<Exclude<keyof BackupData, 'appSettings'>, Record<string, Fi
     accountBalanceAfter: int({ nullable: true }), categoryRemainingBefore: int({ nullable: true }),
     categoryRemainingAfter: int({ nullable: true }), timestamp: int(), isSplit: { k: 'bool' },
     streamId: int({ nullable: true }),
+    // Version 6+ (source transfers). Absent in older backups, which read as null.
+    fromStreamId: int({ nullable: true }), toStreamId: int({ nullable: true }),
+    fromStreamAmountBefore: int({ nullable: true }), fromStreamAmountAfter: int({ nullable: true }),
+    toStreamAmountBefore: int({ nullable: true }), toStreamAmountAfter: int({ nullable: true }),
   },
   ledgerEntries: {
     id: int({ min: 1 }), transactionId: int(), personId: int(), originCategoryId: int({ nullable: true }),
@@ -216,6 +220,8 @@ export function parseBackup(raw: string): BackupFile {
     ref('transactions', i, 'accountId', t.accountId, A);
     ref('transactions', i, 'toAccountId', t.toAccountId, A);
     ref('transactions', i, 'streamId', t.streamId, S);
+    ref('transactions', i, 'fromStreamId', t.fromStreamId, S);
+    ref('transactions', i, 'toStreamId', t.toStreamId, S);
     ref('transactions', i, 'categoryId', t.categoryId, B);
     ref('transactions', i, 'toCategoryId', t.toCategoryId, B);
   });

@@ -172,7 +172,7 @@ describe('card style in JSON backup & restore', () => {
   const file = () => JSON.parse(JSON.stringify(buildBackup(readAllData())));
 
   test('round trip: back up, wipe, restore → identical card styles and data', () => {
-    expect(BACKUP_VERSION).toBe(5);
+    expect(BACKUP_VERSION).toBe(6);
     const before = readAllData();
     const parsed = parseBackup(JSON.stringify(file()));
     resetAllData();

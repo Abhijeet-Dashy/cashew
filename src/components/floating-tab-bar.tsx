@@ -8,7 +8,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import type { TabTriggerSlotProps } from 'expo-router/ui';
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +16,7 @@ import { AppText } from '@/components/ui/app-text';
 import type { IconName } from '@/constants/icons';
 import { LAYOUT_SNAPPY, PRESS_SCALE, SPRING_SNAPPY, TIMING_EXIT, TIMING_FAST } from '@/constants/motion';
 import { Colors } from '@/constants/theme';
+import { dockSlotWidths } from '@/lib/dock';
 import { triggerHaptic } from '@/lib/haptics';
 import { dockTint } from '@/lib/settings';
 import { useSettingsStore } from '@/store/settings';
@@ -24,7 +25,9 @@ const DOCK_HEIGHT = 60;
 const ADD_SIZE = 58;
 const GAP = 10;
 const PILL_PADDING = 6;
-const IDLE_WIDTH = 42;
+const SIDE_MARGIN = 16;
+/** Everything in the dock's row that isn't a tab: screen margins, left padding, and the "+" with its gap. */
+const NOT_TABS = 2 * SIDE_MARGIN + PILL_PADDING + (PILL_PADDING + GAP) + ADD_SIZE;
 
 const PILL_FILL = '#121216';
 const PILL_BORDER = '#26262E';
@@ -42,9 +45,10 @@ function TabItem({ label, icon, iconActive, isFocused, onPress, onLongPress, ref
   const tint = dockTint(useSettingsStore((s) => s.settings.accentColor));
   const scale = useSharedValue(1);
   const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  const widths = dockSlotWidths(useWindowDimensions().width - NOT_TABS);
   return (
     // The slot owns the capsule's shape and clips to it, so the tint and label are revealed as it grows.
-    <Animated.View layout={LAYOUT_SNAPPY} style={[styles.slot, isFocused ? styles.active : styles.idle]}>
+    <Animated.View layout={LAYOUT_SNAPPY} style={[styles.slot, { width: isFocused ? widths.active : widths.idle }]}>
       {isFocused ? (
         <Animated.View
           pointerEvents="none"
@@ -75,7 +79,7 @@ function TabItem({ label, icon, iconActive, isFocused, onPress, onLongPress, ref
           <MaterialCommunityIcons name={isFocused ? iconActive : icon} size={20} color={isFocused ? Colors.textOnInverse : IDLE_ICON} />
           {isFocused ? (
             <Animated.View entering={FadeIn.duration(TIMING_FAST.duration).delay(60)} style={styles.labelWrap}>
-              <AppText numberOfLines={1} className="font-semibold text-[13px] text-textOnInverse">
+              <AppText numberOfLines={1} className="font-semibold text-xs text-textOnInverse">
                 {label}
               </AppText>
             </Animated.View>
@@ -126,8 +130,8 @@ export function useDockStyle() {
   const insets = useSafeAreaInsets();
   return {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: SIDE_MARGIN,
+    right: SIDE_MARGIN,
     bottom: Math.max(insets.bottom, 12),
     height: DOCK_HEIGHT,
     alignItems: 'center',
@@ -149,10 +153,8 @@ const styles = StyleSheet.create({
     backgroundColor: PILL_FILL,
   },
   slot: { height: DOCK_HEIGHT - 2 * PILL_PADDING, borderRadius: 999, overflow: 'hidden' },
-  idle: { width: IDLE_WIDTH },
-  active: { flex: 1 },
-  capsule: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  content: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
+  capsule: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  content: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
   labelWrap: { flexShrink: 1 },
   addWrap: { marginLeft: PILL_PADDING + GAP, width: ADD_SIZE, height: ADD_SIZE },
   add: {

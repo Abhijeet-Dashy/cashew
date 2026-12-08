@@ -9,11 +9,11 @@ export function ImpactLines({ rows }: { rows: ImpactRow[] }) {
   if (rows.length === 0) return null;
   return (
     <View className="gap-2.5">
-      {rows.map((row) => {
+      {rows.map((row, i) => {
         // A category dipping below zero is the one time we nudge with amber.
         const overspent = row.kind === 'category' && row.after < 0;
         return (
-          <View key={`${row.kind}-${row.label}`} className="flex-row items-center justify-between">
+          <View key={`${row.kind}-${i}`} className="flex-row items-center justify-between">
             <AppText variant="caption" numberOfLines={1} className="mr-3 flex-shrink">
               {row.label}
             </AppText>

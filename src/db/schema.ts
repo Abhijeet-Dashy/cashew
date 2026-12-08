@@ -109,6 +109,14 @@ export const transactions = sqliteTable(
     isSplit: integer('is_split', { mode: 'boolean' }).notNull().default(false),
     /** The income stream this receipt came from, if any. Deleting a stream keeps the history. */
     streamId: integer('stream_id').references(() => streams.id, { onDelete: 'set null' }),
+    /** Source → Source transfers only: the streams the allocation moved between. */
+    fromStreamId: integer('from_stream_id').references(() => streams.id, { onDelete: 'set null' }),
+    toStreamId: integer('to_stream_id').references(() => streams.id, { onDelete: 'set null' }),
+    // …and their Before → After allocation snapshot.
+    fromStreamAmountBefore: integer('from_stream_amount_before'),
+    fromStreamAmountAfter: integer('from_stream_amount_after'),
+    toStreamAmountBefore: integer('to_stream_amount_before'),
+    toStreamAmountAfter: integer('to_stream_amount_after'),
   },
   (t) => [
     index('transactions_timestamp_idx').on(t.timestamp),
@@ -181,6 +189,8 @@ export const appSettings = sqliteTable(
     stackFrontOrder: text('stack_front_order', { enum: STACK_FRONT_ORDERS }).notNull().default('first'),
     /** `'last_used'`, or the id of a pinned default account as text (e.g. `'3'`). */
     defaultAccountMode: text('default_account_mode').notNull().default('last_used'),
+    /** Masks the total Accounts balance on Home. */
+    hideAccountTotal: integer('hide_account_total', { mode: 'boolean' }).notNull().default(false),
   },
   (t) => [
     check('app_settings_single_row', sql`${t.id} = 1`),
