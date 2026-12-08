@@ -15,6 +15,34 @@
       "when": 1796611246772,
       "tag": "0001_lying_ultimates",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796614694597,
+      "tag": "0002_categories_streams",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796619302205,
+      "tag": "0003_heavy_abomination",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796653039517,
+      "tag": "0004_app_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796729739789,
+      "tag": "0005_card_style",
+      "breakpoints": true
     }
   ]
 }

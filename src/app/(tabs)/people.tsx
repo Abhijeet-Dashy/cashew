@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
+import { EdgeScrims } from '@/components/edge-scrims';
 import { PersonAvatar } from '@/components/person-avatar';
 import { Amount } from '@/components/ui/amount';
 import { AppText } from '@/components/ui/app-text';
@@ -42,8 +43,8 @@ function PersonRow({ summary }: { summary: PersonSummary }) {
           accessibilityRole="button"
           accessibilityLabel={even ? `Clear evened-out entries with ${person.name}` : `Settle net balance with ${person.name}`}
           onPress={() => router.push({ pathname: '/settle', params: { personId: String(person.id) } })}
-          className="h-9 items-center justify-center rounded-full bg-ink px-4 active:opacity-70">
-          <AppText className="font-semibold text-canvas text-xs">{even ? 'Clear' : `Settle ${formatINR(d.amount)}`}</AppText>
+          className="h-9 items-center justify-center rounded-full bg-surfaceInverse px-4 active:opacity-70">
+          <AppText className="font-semibold text-textOnInverse text-xs">{even ? 'Clear' : `Settle ${formatINR(d.amount)}`}</AppText>
         </Pressable>
       ) : null}
     </View>
@@ -59,6 +60,7 @@ export default function PeopleScreen() {
   const hasAnyHistory = list.some((s) => s.entryCount > 0);
 
   return (
+    <View className="flex-1 bg-canvas">
     <Screen title="People" subtitle="Who owes you, and who you owe">
       {hasAnyHistory ? (
         <>
@@ -108,5 +110,9 @@ export default function PeopleScreen() {
         />
       )}
     </Screen>
+
+    {/* content dissolves into the canvas above the floating dock; no top fade, it would dim the title */}
+    <EdgeScrims top={false} />
+    </View>
   );
 }

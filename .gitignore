@@ -41,3 +41,11 @@ example
 # generated native folders
 /ios
 /android
+
+# Size-check exports, test output and locally built binaries
+.expo-bundle-*/
+coverage/
+.nyc_output/
+*.apk
+*.aab
+*.ipa

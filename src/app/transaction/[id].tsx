@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +35,7 @@ export default function TransactionDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const tx = useBudgetStore((s) => s.transactions.find((t) => String(t.id) === id));
   const lookups = useLookups();
+  const streamName = useBudgetStore((s) => s.streams.find((x) => x.id === tx?.streamId)?.name ?? 'Deleted stream');
   const people = useBudgetStore((s) => s.people);
   const ledger = useBudgetStore((s) => s.ledgerEntries);
 
@@ -47,7 +48,7 @@ export default function TransactionDetail() {
         accessibilityLabel="Close"
         onPress={close}
         className="h-10 w-10 items-center justify-center rounded-full border border-border bg-surface active:opacity-70">
-        <Ionicons name="close" size={20} color={Colors.ink} />
+        <MaterialCommunityIcons name="close" size={20} color={Colors.ink} />
       </Pressable>
     </View>
   );
@@ -63,10 +64,10 @@ export default function TransactionDetail() {
 
   const account = lookups.account(tx.accountId);
   const toAccount = lookups.account(tx.toAccountId);
-  const bucket = lookups.bucket(tx.bucketId);
-  const toBucket = lookups.bucket(tx.toBucketId);
+  const category = lookups.category(tx.categoryId);
+  const toCategory = lookups.category(tx.toCategoryId);
   const rows = impactRows(tx, lookups.names);
-  const isBucketTransfer = tx.type === 'transfer' && tx.toBucketId !== null;
+  const isCategoryTransfer = tx.type === 'transfer' && tx.toCategoryId !== null;
   const flow = tx.type === 'settlement' ? settlementFlow(tx.accountBalanceBefore, tx.accountBalanceAfter) : 'even';
   const settledIn = flow === 'in';
   // Ledger entries created by this expense (split → lent, friend-paid → borrowed).
@@ -79,13 +80,13 @@ export default function TransactionDetail() {
       <ScrollView contentContainerClassName="px-5 pb-12">
         <View className="mb-8 mt-2 items-center">
           {tx.type === 'expense' ? (
-            <IconBadge icon={bucket?.icon} color={bucket?.color} size={64} />
+            <IconBadge icon={category?.icon} color={category?.color} size={64} />
           ) : tx.type === 'settlement' ? (
-            <IconBadge glyph="checkmark-done-outline" color={settledIn ? Colors.inflow : Colors.muted} size={64} />
+            <IconBadge glyph="check-all" color={settledIn ? Colors.inflow : Colors.muted} size={64} />
           ) : tx.type === 'income' ? (
-            <IconBadge glyph="arrow-down-outline" color={Colors.inflow} size={64} />
+            <IconBadge glyph="arrow-down" color={Colors.inflow} size={64} />
           ) : (
-            <IconBadge glyph="swap-horizontal-outline" color={Colors.muted} size={64} />
+            <IconBadge glyph="swap-horizontal" color={Colors.muted} size={64} />
           )}
           <AppText className="mt-4 text-center font-semibold" numberOfLines={2}>
             {tx.title}
@@ -101,7 +102,7 @@ export default function TransactionDetail() {
           ) : (
             <Amount paise={tx.amount} variant="hero" className="mt-1 text-muted" />
           )}
-          <AppText variant="caption" className="mt-1">
+          <AppText variant="meta" className="mt-1">
             {formatWhen(tx.timestamp)}
           </AppText>
         </View>
@@ -122,29 +123,30 @@ export default function TransactionDetail() {
         </AppText>
         <Card className="py-2">
           <DetailRow label="Type" value={TYPE_LABEL[tx.type]} />
-          {tx.type === 'transfer' && !isBucketTransfer ? (
+          {tx.type === 'transfer' && !isCategoryTransfer ? (
             <>
               <DetailRow label="From" value={account?.name ?? '—'} />
               <DetailRow label="To" value={toAccount?.name ?? '—'} />
             </>
           ) : null}
-          {isBucketTransfer ? (
+          {isCategoryTransfer ? (
             <>
-              <DetailRow label="From bucket" value={bucket?.name ?? '—'} />
-              <DetailRow label="To bucket" value={toBucket?.name ?? '—'} />
+              <DetailRow label="From category" value={category?.name ?? '—'} />
+              <DetailRow label="To category" value={toCategory?.name ?? '—'} />
             </>
           ) : null}
           {tx.type === 'expense' ? (
             <>
-              <DetailRow label="Bucket" value={bucket?.name ?? '—'} />
+              <DetailRow label="Category" value={lookups.categoryLabel(tx.categoryId) ?? '—'} />
               {account ? <DetailRow label="Paid from" value={account.name} /> : <DetailRow label="Paid from" value="A friend paid — not charged yet" />}
+              {tx.streamId !== null ? <DetailRow label="From stream" value={streamName} /> : null}
               {tx.isSplit && tx.userShareAmount !== null ? <DetailRow label="Your share" value={formatINR(tx.userShareAmount)} /> : null}
             </>
           ) : null}
           {tx.type === 'settlement' ? (
             <>
               {flow === 'even' ? null : <DetailRow label={settledIn ? 'Received in' : 'Paid from'} value={account?.name ?? '—'} />}
-              {bucket ? <DetailRow label={flow === 'out' ? 'Charged to' : 'Credited back to'} value={bucket.name} /> : null}
+              {category ? <DetailRow label={flow === 'out' ? 'Charged to' : 'Credited back to'} value={lookups.categoryLabel(tx.categoryId) ?? category.name} /> : null}
             </>
           ) : null}
           {tx.type === 'income' ? <DetailRow label="Received in" value={account?.name ?? '—'} /> : null}

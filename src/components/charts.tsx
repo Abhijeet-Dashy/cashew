@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { Amount } from '@/components/ui/amount';
 import { Colors } from '@/constants/theme';
+import { useTheme } from '@/store/settings';
 
 /** Vertical bars on a shared baseline; the last bar is emphasised. Plain Views, no chart library. */
 export function BarChart({
@@ -16,6 +17,7 @@ export function BarChart({
   height?: number;
   color?: string;
 }) {
+  const { palette } = useTheme();
   const max = Math.max(1, ...values.map((v) => Math.abs(v)));
   return (
     <View>
@@ -27,7 +29,7 @@ export function BarChart({
               <View
                 style={{
                   height: Math.max(v === 0 ? 2 : 4, (Math.abs(v) / max) * height),
-                  backgroundColor: v === 0 ? Colors.border : color,
+                  backgroundColor: v === 0 ? palette.border : color,
                   opacity: last ? 1 : 0.45,
                 }}
                 className="w-full rounded-t-md"
@@ -39,7 +41,7 @@ export function BarChart({
       {labels ? (
         <View className="mt-2 flex-row gap-1.5">
           {labels.map((l, i) => (
-            <AppText key={i} variant="caption" className="flex-1 text-center text-[10px]" numberOfLines={1}>
+            <AppText key={i} variant="meta" className="flex-1 text-center text-[10px]" numberOfLines={1}>
               {l}
             </AppText>
           ))}
@@ -79,7 +81,7 @@ export function HBarRow({
         <View style={{ width: `${Math.max(0, Math.min(1, fraction)) * 100}%`, backgroundColor: color }} className="h-full rounded-full" />
       </View>
       {note ? (
-        <AppText variant="caption" className="mt-1">
+        <AppText variant="meta" className="mt-1">
           {note}
         </AppText>
       ) : null}

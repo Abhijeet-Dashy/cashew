@@ -2,18 +2,21 @@ import { desc } from 'drizzle-orm';
 import { create } from 'zustand';
 
 import { db } from '@/db/client';
+import { useSettingsStore } from './settings';
 import {
   accounts,
-  buckets,
+  categories,
   ledgerEntries,
   people,
   settlements,
+  streams,
   transactions,
   type Account,
-  type Bucket,
+  type Category,
   type LedgerEntry,
   type Person,
   type Settlement,
+  type Stream,
   type Transaction,
 } from '@/db/schema';
 
@@ -25,10 +28,14 @@ type BudgetState = {
   /** False until the first read completes, so screens don't flash the empty state. */
   hydrated: boolean;
   accounts: Account[];
-  buckets: Bucket[];
+  categories: Category[];
   /** Newest first (by when it happened, then by creation order). */
   transactions: Transaction[];
   people: Person[];
+  streams: Stream[];
+  /** Whether the Streams stack on Home is open. Stays open until the user taps Collapse. */
+  streamsExpanded: boolean;
+  toggleStreams: () => void;
   /** Oldest first, so FIFO settlement order matches what the user sees. */
   ledgerEntries: LedgerEntry[];
   settlements: Settlement[];
@@ -42,9 +49,12 @@ type BudgetState = {
 export const useBudgetStore = create<BudgetState>((set) => ({
   hydrated: false,
   accounts: [],
-  buckets: [],
+  categories: [],
   transactions: [],
   people: [],
+  streams: [],
+  streamsExpanded: false,
+  toggleStreams: () => set((s) => ({ streamsExpanded: !s.streamsExpanded })),
   ledgerEntries: [],
   settlements: [],
   impactTxId: null,
@@ -52,10 +62,11 @@ export const useBudgetStore = create<BudgetState>((set) => ({
     set({
       hydrated: true,
       people: db.select().from(people).orderBy(people.name).all(),
+      streams: db.select().from(streams).orderBy(streams.id).all(),
       ledgerEntries: db.select().from(ledgerEntries).orderBy(ledgerEntries.id).all(),
       settlements: db.select().from(settlements).orderBy(desc(settlements.timestamp), desc(settlements.id)).all(),
       accounts: db.select().from(accounts).orderBy(accounts.id).all(),
-      buckets: db.select().from(buckets).orderBy(buckets.id).all(),
+      categories: db.select().from(categories).orderBy(categories.id).all(),
       transactions: db
         .select()
         .from(transactions)
@@ -63,7 +74,10 @@ export const useBudgetStore = create<BudgetState>((set) => ({
         .all(),
     });
   },
-  showImpact: (txId) => set({ impactTxId: txId }),
+  // The Before → After toast is optional (Settings): when it's off, nothing is shown.
+  showImpact: (txId) => {
+    if (useSettingsStore.getState().settings.showImpactToast) set({ impactTxId: txId });
+  },
   dismissImpact: () => set({ impactTxId: null }),
 }));
 

@@ -1,0 +1,43 @@
+﻿# Dependencies / Expo local state
+node_modules/
+.expo/
+dist/
+web-build/
+
+# Generated native folders (EAS prebuilds in the cloud)
+/ios
+/android
+.kotlin/
+
+# Signing material - never upload
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+.env*.local
+
+# Local / temp / tooling
+.claude/
+.vscode/
+.DS_Store
+*.tsbuildinfo
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.metro-health-check*
+coverage/
+tmp/
+temp/
+example
+
+# Size-check exports, test output and locally built binaries
+.expo-bundle-*/
+__snapshots__/
+*.snap
+.nyc_output/
+*.apk
+*.aab
+*.ipa

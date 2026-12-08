@@ -15,39 +15,39 @@ export function TransactionRow({ tx }: { tx: Transaction }) {
   const lookups = useLookups();
   const account = lookups.account(tx.accountId);
   const toAccount = lookups.account(tx.toAccountId);
-  const bucket = lookups.bucket(tx.bucketId);
-  const toBucket = lookups.bucket(tx.toBucketId);
+  const category = lookups.category(tx.categoryId);
+  const toCategory = lookups.category(tx.toCategoryId);
 
   // A settlement is money in when the account went up (they paid you), out when it went down,
   // and neither when entries only cancelled each other.
   const flow = tx.type === 'settlement' ? settlementFlow(tx.accountBalanceBefore, tx.accountBalanceAfter) : 'even';
   const settledIn = flow === 'in';
 
-  // A friend paid your share: logged as owed, nothing has left any account or bucket yet.
+  // A friend paid your share: logged as owed, nothing has left any account or category yet.
   const borrowed = tx.type === 'expense' && tx.accountId === null;
 
   let context: string;
   if (tx.type === 'transfer') {
-    context = tx.toAccountId !== null ? `${account?.name ?? '?'} → ${toAccount?.name ?? '?'}` : `${bucket?.name ?? '?'} → ${toBucket?.name ?? '?'}`;
+    context = tx.toAccountId !== null ? `${account?.name ?? '?'} → ${toAccount?.name ?? '?'}` : `${category?.name ?? '?'} → ${toCategory?.name ?? '?'}`;
   } else if (tx.type === 'expense') {
     // No account = a friend paid your share (borrowed); isSplit with an account = you paid for others.
     const tag = borrowed ? 'Owed, not paid yet' : tx.isSplit ? 'Split' : null;
-    context = [bucket?.name, account?.name, tag].filter(Boolean).join(' · ');
+    context = [lookups.categoryLabel(tx.categoryId), account?.name, tag].filter(Boolean).join(' · ');
   } else if (tx.type === 'settlement') {
-    context = [flow === 'even' ? 'ledger only' : account?.name, bucket ? `${flow === 'out' ? 'charged' : 'credited'} ${bucket.name}` : null].filter(Boolean).join(' · ');
+    context = [flow === 'even' ? 'ledger only' : account?.name, category ? `${flow === 'out' ? 'charged' : 'credited'} ${lookups.categoryLabel(tx.categoryId)}` : null].filter(Boolean).join(' · ');
   } else {
     context = account?.name ?? '';
   }
 
   const badge =
     tx.type === 'expense' ? (
-      <IconBadge icon={bucket?.icon} color={bucket?.color} />
+      <IconBadge icon={category?.icon} color={category?.color} />
     ) : tx.type === 'settlement' ? (
-      <IconBadge glyph="checkmark-done-outline" color={settledIn ? Colors.inflow : Colors.muted} />
+      <IconBadge glyph="check-all" color={settledIn ? Colors.inflow : Colors.muted} />
     ) : tx.type === 'income' ? (
-      <IconBadge glyph="arrow-down-outline" color={Colors.inflow} />
+      <IconBadge glyph="arrow-down" color={Colors.inflow} />
     ) : (
-      <IconBadge glyph="swap-horizontal-outline" color={Colors.muted} />
+      <IconBadge glyph="swap-horizontal" color={Colors.muted} />
     );
 
   return (
@@ -81,7 +81,7 @@ export function TransactionRow({ tx }: { tx: Transaction }) {
         ) : (
           <Amount paise={tx.amount} className="font-semibold text-muted" />
         )}
-        <AppText variant="caption">{formatTime(tx.timestamp)}</AppText>
+        <AppText variant="meta">{formatTime(tx.timestamp)}</AppText>
       </View>
     </Pressable>
   );

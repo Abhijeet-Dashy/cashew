@@ -20,3 +20,20 @@ export function pickDefaultAccountId(
   if (latest && accounts.some((a) => a.id === latest.accountId)) return latest.accountId;
   return accounts[0]?.id ?? null;
 }
+
+/**
+ * The account Quick Add (and Settle) starts on. `mode` is the `defaultAccountMode` setting: a pinned
+ * account wins while it still exists; `'last_used'` — or a pinned account that was deleted — falls
+ * back to the most recently used one.
+ */
+export function resolveDefaultAccountId(
+  mode: string,
+  transactions: readonly TxLike[],
+  accounts: readonly { id: number }[],
+): number | null {
+  if (mode !== 'last_used') {
+    const pinned = Number(mode);
+    if (accounts.some((a) => a.id === pinned)) return pinned;
+  }
+  return pickDefaultAccountId(transactions, accounts);
+}

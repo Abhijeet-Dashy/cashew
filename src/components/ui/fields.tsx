@@ -1,6 +1,7 @@
 import { TextInput, View } from 'react-native';
 
 import { Colors } from '@/constants/theme';
+import { Typography } from '@/constants/typography';
 
 import { AppText } from './app-text';
 
@@ -23,7 +24,7 @@ export function AmountField({ value, onChangeText, placeholder, className = '' }
         placeholderTextColor={Colors.muted}
         keyboardType="decimal-pad"
         selectionColor={Colors.ink}
-        style={{ fontVariant: ['tabular-nums'] }}
+        style={Typography.figure}
         className="flex-1 font-semibold text-base text-ink"
       />
     </View>

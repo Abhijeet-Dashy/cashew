@@ -1,7 +1,7 @@
-import * as Haptics from 'expo-haptics';
+import { triggerHaptic } from '@/lib/haptics';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Amount } from '@/components/ui/amount';
 import { AppText } from '@/components/ui/app-text';
@@ -68,7 +68,7 @@ function SplitEditor() {
     try {
       const person = findOrCreatePerson(newName);
       refresh(); // chips update immediately; frequent names are remembered from now on
-      Haptics.selectionAsync();
+      triggerHaptic('selection');
       setNewName('');
       setError(null);
       setSelected((cur) => (kind === 'borrowed' ? [person.id] : cur.includes(person.id) ? cur : [...cur, person.id]));
@@ -127,7 +127,7 @@ function SplitEditor() {
     } else {
       setDraft({ kind: 'lent', config });
     }
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    triggerHaptic('success');
     close();
   };
 
@@ -137,7 +137,7 @@ function SplitEditor() {
   };
 
   return (
-    <ScrollView className="flex-shrink" keyboardShouldPersistTaps="handled" contentContainerClassName="px-5 pb-2">
+    <View className="px-5">
       <AppText variant="title" className="mb-1">
         Split, lent or borrowed
       </AppText>
@@ -244,6 +244,6 @@ function SplitEditor() {
       ) : null}
       <Button label="Done" onPress={done} disabled={!canDone} />
       {draft ? <Button label="Remove split" variant="ghost" onPress={remove} className="mt-2" /> : null}
-    </ScrollView>
+    </View>
   );
 }

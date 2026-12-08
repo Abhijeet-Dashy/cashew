@@ -13,11 +13,12 @@ import {
 } from './analytics.ts';
 import { cycleInfo, cycleStart, monthRange } from './cycle.ts';
 import { csvCell, ledgerCsv, paiseToDecimal, transactionsCsv } from './export.ts';
-import { burnAlert, burnAlerts, safeToSpend, type BucketBudget } from './safe-to-spend.ts';
+import { burnAlert, burnAlerts, safeToSpend, type LimitItem } from './safe-to-spend.ts';
 
 const r = (n: number) => n * 100;
 const at = (y: number, m1: number, d: number, h = 12) => new Date(y, m1 - 1, d, h);
-const food = (spent: number, resetDay = 1, limit = r(5000)): BucketBudget => ({ id: 1, name: 'Food', monthlyLimit: limit, currentSpent: spent, resetDay });
+const food = (spent: number, resetDay = 1, limit: number | null = r(5000)): LimitItem => ({ id: 1, name: 'Food', kind: 'category', limit, spent, resetDay });
+const cat = (id: number, name: string, limit: number | null, spent: number, resetDay = 1): LimitItem => ({ id, name, kind: 'category', limit, spent, resetDay });
 
 describe('budget cycles', () => {
   test('day 1 of the month: full cycle ahead', () => {
@@ -66,8 +67,8 @@ describe('budget cycles', () => {
 describe('safe to spend', () => {
   const now = at(2026, 12, 7); // 25 days left of a 31-day cycle
 
-  test('single bucket: ₹3,000 left over 25 days → ₹120/day, ₹840/week', () => {
-    const s = safeToSpend([food(r(2000))], r(50000), now);
+  test('single category: ₹3,000 left over 25 days → ₹120/day, ₹840/week', () => {
+    const s = safeToSpend([food(r(2000))], [], r(50000), now);
     assert.equal(s.daily, r(120));
     assert.equal(s.week, r(840));
     assert.equal(s.limitedByCash, false);
@@ -75,49 +76,49 @@ describe('safe to spend', () => {
   });
 
   test('last day: the whole remainder is safe today and this week', () => {
-    const s = safeToSpend([food(r(2000))], r(50000), at(2026, 12, 31));
+    const s = safeToSpend([food(r(2000))], [], r(50000), at(2026, 12, 31));
     assert.deepEqual([s.daily, s.week], [r(3000), r(3000)]);
   });
 
   test('with fewer than 7 days left the week is just what remains', () => {
-    const s = safeToSpend([food(r(2000))], r(50000), at(2026, 12, 28)); // 4 days left
+    const s = safeToSpend([food(r(2000))], [], r(50000), at(2026, 12, 28)); // 4 days left
     assert.equal(s.week, r(3000));
     assert.equal(s.daily, r(750));
   });
 
   test('day 1 uses the full cycle', () => {
-    const s = safeToSpend([food(0, 1, r(3100))], r(50000), at(2026, 12, 1, 0));
+    const s = safeToSpend([food(0, 1, r(3100))], [], r(50000), at(2026, 12, 1, 0));
     assert.deepEqual([s.daily, s.week], [r(100), r(700)]);
   });
 
   test('rounds DOWN to the paisa: ₹100 over 3 days never overstates', () => {
     // 29 Dec of a 1–31 Dec cycle: 3 days left
-    const s = safeToSpend([food(0, 1, 10000)], r(500), at(2026, 12, 29)); // 3 days left, ₹100 limit
+    const s = safeToSpend([food(0, 1, 10000)], [], r(500), at(2026, 12, 29)); // 3 days left, ₹100 limit
     assert.equal(s.daily, 3333);
     assert.ok(s.daily * 3 <= 10000);
     assert.equal(s.week, 10000);
   });
 
-  test('an overspent bucket contributes 0 and never eats into another bucket', () => {
-    const over: BucketBudget = { id: 2, name: 'Travel', monthlyLimit: r(1000), currentSpent: r(1500), resetDay: 1 };
-    const s = safeToSpend([food(r(2000)), over], r(50000), now);
+  test('an overspent category contributes 0 and never eats into another category', () => {
+    const over = cat(2, 'Travel', r(1000), r(1500));
+    const s = safeToSpend([food(r(2000)), over], [], r(50000), now);
     assert.equal(s.daily, r(120));
     assert.equal(s.overspent, r(500));
   });
 
-  test('buckets with different reset days are summed on their own calendars', () => {
+  test('categories with different reset days are summed on their own calendars', () => {
     const a = food(r(2000), 1); // 25 days left
-    const b: BucketBudget = { id: 2, name: 'Travel', monthlyLimit: r(800), currentSpent: 0, resetDay: 15 }; // 8 days left
-    const s = safeToSpend([a, b], r(50000), now);
+    const b = cat(2, 'Travel', r(800), 0, 15); // 8 days left
+    const s = safeToSpend([a, b], [], r(50000), now);
     assert.equal(s.daily, r(120) + r(100));
     assert.equal(s.week, r(840) + r(700));
   });
 
   test('real cash caps the answer; negative cash means nothing is safe', () => {
-    const capped = safeToSpend([food(r(2000))], r(50), now);
+    const capped = safeToSpend([food(r(2000))], [], r(50), now);
     assert.deepEqual([capped.daily, capped.week, capped.limitedByCash], [r(50), r(50), true]);
-    assert.equal(safeToSpend([food(0)], -r(10), now).daily, 0);
-    assert.equal(safeToSpend([], r(100), now).daily, 0);
+    assert.equal(safeToSpend([food(0)], [], -r(10), now).daily, 0);
+    assert.equal(safeToSpend([], [], r(100), now).daily, 0);
   });
 });
 
@@ -141,7 +142,7 @@ describe('burn-rate alerts', () => {
     assert.equal(burnAlert(food(6499, 1, 10000), now), null);
   });
 
-  test('needs a quarter of the bucket used, so one early purchase is not alarming', () => {
+  test('needs a quarter of the category used, so one early purchase is not alarming', () => {
     const day1 = at(2026, 12, 1, 0);
     assert.equal(burnAlert(food(2400, 1, 10000), day1), null);
     assert.equal(burnAlert(food(2500, 1, 10000), day1)?.level, 'warn');
@@ -150,9 +151,9 @@ describe('burn-rate alerts', () => {
   test('overspending is its own level; last day and 100% used on pace is quiet', () => {
     const over = burnAlert(food(r(5500)), at(2026, 12, 31));
     assert.equal(over?.level, 'over');
-    assert.equal(over?.message, 'Food is ₹500 over budget with 1 day left');
+    assert.equal(over?.message, 'Food is ₹500 over its limit with 1 day left');
     assert.equal(burnAlert(food(r(5000)), at(2026, 12, 31)), null);
-    assert.equal(burnAlert(food(1, 1, 0), at(2026, 12, 7))?.level, 'over'); // no budget at all
+    assert.equal(burnAlert(food(1, 1, 0), at(2026, 12, 7))?.level, 'over'); // a zero limit with spending
     assert.equal(burnAlert(food(0, 1, 0), at(2026, 12, 7)), null);
   });
 
@@ -160,8 +161,8 @@ describe('burn-rate alerts', () => {
     const list = burnAlerts(
       [
         { ...food(r(3750)), id: 1, name: 'Food' },
-        { id: 2, name: 'Travel', monthlyLimit: r(1000), currentSpent: r(1200), resetDay: 1 },
-        { id: 3, name: 'Fun', monthlyLimit: r(1000), currentSpent: r(900), resetDay: 1 },
+        cat(2, 'Travel', r(1000), r(1200)),
+        cat(3, 'Fun', r(1000), r(900)),
       ],
       at(2026, 12, 16),
     );
@@ -169,10 +170,10 @@ describe('burn-rate alerts', () => {
   });
 });
 
-const tx = (o: Partial<TxLike> & Pick<TxLike, 'type' | 'amount'>): TxLike => ({ accountId: 1, bucketId: 1, timestamp: at(2026, 12, 10).getTime(), ...o });
+const tx = (o: Partial<TxLike> & Pick<TxLike, 'type' | 'amount'>): TxLike => ({ accountId: 1, categoryId: 1, timestamp: at(2026, 12, 10).getTime(), ...o });
 const stl = (o: Partial<SettlementLike>): SettlementLike => ({
-  amount: 0, accountId: 1, bucketId: null, accountBalanceBefore: 0, accountBalanceAfter: 0,
-  bucketRemainingBefore: null, bucketRemainingAfter: null, timestamp: at(2026, 12, 12).getTime(), ...o,
+  amount: 0, accountId: 1, categoryId: null, accountBalanceBefore: 0, accountBalanceAfter: 0,
+  timestamp: at(2026, 12, 12).getTime(), ...o,
 });
 const DEC = monthRange(2026, 11);
 
@@ -181,8 +182,8 @@ describe('analytics', () => {
     const events = spendEvents(
       [
         tx({ type: 'expense', amount: r(2000) }),
-        tx({ type: 'transfer', amount: r(500), bucketId: 1 }),
-        tx({ type: 'income', amount: r(9000), bucketId: null }),
+        tx({ type: 'transfer', amount: r(500), categoryId: 1 }),
+        tx({ type: 'income', amount: r(9000), categoryId: null }),
         tx({ type: 'expense', amount: r(400), accountId: null }), // borrowed log: nothing moved
       ],
       [],
@@ -195,14 +196,14 @@ describe('analytics', () => {
     const events = spendEvents(
       [tx({ type: 'expense', amount: r(2000) })],
       [
-        stl({ amount: r(300), bucketId: 1, bucketRemainingBefore: r(3000), bucketRemainingAfter: r(3300), accountBalanceBefore: r(10400), accountBalanceAfter: r(10700) }),
-        stl({ amount: r(100), bucketId: 1, bucketRemainingBefore: r(3300), bucketRemainingAfter: r(3200), accountBalanceBefore: r(10700), accountBalanceAfter: r(10600) }),
+        stl({ amount: r(300), categoryId: 1, accountBalanceBefore: r(10400), accountBalanceAfter: r(10700) }),
+        stl({ amount: r(100), categoryId: 1, accountBalanceBefore: r(10700), accountBalanceAfter: r(10600) }),
         stl({ amount: r(50), accountBalanceBefore: 5, accountBalanceAfter: 5 }), // an offset
       ],
     );
     const s = spendSummary(events, DEC);
     assert.deepEqual([s.spent, s.creditedBack, s.net], [r(2000) + r(100), r(300), r(1800)]);
-    assert.equal(s.byBucket.get(1), r(1800));
+    assert.equal(s.byCategory.get(1), r(1800));
   });
 
   test('month boundaries: first instant included, next month\'s first instant excluded', () => {
@@ -216,7 +217,7 @@ describe('analytics', () => {
   test('daily cumulative net accumulates day by day and stops at today', () => {
     const events = spendEvents(
       [tx({ type: 'expense', amount: 1000, timestamp: at(2026, 12, 1).getTime() }), tx({ type: 'expense', amount: 500, timestamp: at(2026, 12, 3).getTime() })],
-      [stl({ bucketId: 1, bucketRemainingBefore: 100, bucketRemainingAfter: 400, timestamp: at(2026, 12, 3, 18).getTime(), accountBalanceBefore: 0, accountBalanceAfter: 300 })],
+      [stl({ amount: 300, categoryId: 1, timestamp: at(2026, 12, 3, 18).getTime(), accountBalanceBefore: 0, accountBalanceAfter: 300 })],
     );
     assert.deepEqual(dailyCumulativeNet(events, DEC, 31, 4), [1000, 1000, 1200, 1200]);
   });
@@ -224,9 +225,9 @@ describe('analytics', () => {
   test('cashflow: income and repayments in, expenses and repayments out; transfers never appear', () => {
     const events = cashEvents(
       [
-        tx({ type: 'income', amount: r(5000), bucketId: null }),
+        tx({ type: 'income', amount: r(5000), categoryId: null }),
         tx({ type: 'expense', amount: r(2000) }),
-        tx({ type: 'transfer', amount: r(1000), bucketId: null }),
+        tx({ type: 'transfer', amount: r(1000), categoryId: null }),
         tx({ type: 'expense', amount: r(400), accountId: null }),
       ],
       [
@@ -273,11 +274,11 @@ describe('csv export', () => {
   });
 
   test('transactions CSV: one row per transaction, oldest first, amounts exact', () => {
-    const base = { userShareAmount: null, toAccountId: null, toBucketId: null, accountBalanceBefore: r(100), accountBalanceAfter: r(95), bucketRemainingBefore: r(100), bucketRemainingAfter: r(95), isSplit: false };
+    const base = { userShareAmount: null, toAccountId: null, toCategoryId: null, accountBalanceBefore: r(100), accountBalanceAfter: r(95), categoryRemainingBefore: r(100), categoryRemainingAfter: r(95), isSplit: false };
     const csv = transactionsCsv(
       [
-        { ...base, id: 2, type: 'expense', amount: 505, title: '=evil, "x"', accountId: 1, bucketId: 1, timestamp: Date.UTC(2026, 11, 2) },
-        { ...base, id: 1, type: 'expense', amount: r(5), title: 'Chai', accountId: 1, bucketId: 1, timestamp: Date.UTC(2026, 11, 1) },
+        { ...base, id: 2, type: 'expense', amount: 505, title: '=evil, "x"', accountId: 1, categoryId: 1, timestamp: Date.UTC(2026, 11, 2) },
+        { ...base, id: 1, type: 'expense', amount: r(5), title: 'Chai', accountId: 1, categoryId: 1, timestamp: Date.UTC(2026, 11, 1) },
       ],
       [{ id: 1, name: 'UPI' }],
       [{ id: 1, name: 'Food' }],
@@ -291,10 +292,10 @@ describe('csv export', () => {
 
   test('ledger CSV lists entries with their payments and offsets', () => {
     const csv = ledgerCsv(
-      [{ id: 1, transactionId: 7, personId: 1, originBucketId: 1, direction: 'lent', originalAmount: r(750), remainingAmount: r(450), status: 'partial', createdAt: Date.UTC(2026, 11, 1) }],
+      [{ id: 1, transactionId: 7, personId: 1, originCategoryId: 1, direction: 'lent', originalAmount: r(750), remainingAmount: r(450), status: 'partial', createdAt: Date.UTC(2026, 11, 1) }],
       [
-        { id: 1, ledgerEntryId: 1, personId: 1, amount: r(300), accountId: 1, bucketId: 1, accountBalanceBefore: r(1), accountBalanceAfter: r(301), timestamp: Date.UTC(2026, 11, 3) },
-        { id: 2, ledgerEntryId: 1, personId: 1, amount: r(10), accountId: 1, bucketId: null, accountBalanceBefore: r(5), accountBalanceAfter: r(5), timestamp: Date.UTC(2026, 11, 4) },
+        { id: 1, ledgerEntryId: 1, personId: 1, amount: r(300), accountId: 1, categoryId: 1, accountBalanceBefore: r(1), accountBalanceAfter: r(301), timestamp: Date.UTC(2026, 11, 3) },
+        { id: 2, ledgerEntryId: 1, personId: 1, amount: r(10), accountId: 1, categoryId: null, accountBalanceBefore: r(5), accountBalanceAfter: r(5), timestamp: Date.UTC(2026, 11, 4) },
       ],
       [{ id: 1, name: 'Asha' }], [{ id: 1, name: 'UPI' }], [{ id: 1, name: 'Food' }], [{ id: 7, title: 'Dinner' }],
     );

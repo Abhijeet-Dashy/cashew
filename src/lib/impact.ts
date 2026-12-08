@@ -4,27 +4,27 @@
  */
 
 export type ImpactRow = {
-  kind: 'account' | 'bucket';
+  kind: 'account' | 'category';
   label: string;
   /** Integer paise. */
   before: number;
   after: number;
-  /** Buckets read as "left", accounts as plain balances. */
+  /** Categories read as "left", accounts as plain balances. */
   suffix: '' | 'left';
 };
 
 type SnapshotLike = {
   accountId: number | null;
-  bucketId: number | null;
+  categoryId: number | null;
   accountBalanceBefore: number | null;
   accountBalanceAfter: number | null;
-  bucketRemainingBefore: number | null;
-  bucketRemainingAfter: number | null;
+  categoryRemainingBefore: number | null;
+  categoryRemainingAfter: number | null;
 };
 
 export function impactRows(
   tx: SnapshotLike,
-  names: { account: (id: number) => string | undefined; bucket: (id: number) => string | undefined },
+  names: { account: (id: number) => string | undefined; category: (id: number) => string | undefined },
 ): ImpactRow[] {
   const rows: ImpactRow[] = [];
 
@@ -44,12 +44,12 @@ export function impactRows(
     });
   }
 
-  if (tx.bucketId !== null && tx.bucketRemainingBefore !== null && tx.bucketRemainingAfter !== null) {
+  if (tx.categoryId !== null && tx.categoryRemainingBefore !== null && tx.categoryRemainingAfter !== null) {
     rows.push({
-      kind: 'bucket',
-      label: names.bucket(tx.bucketId) ?? 'Bucket',
-      before: tx.bucketRemainingBefore,
-      after: tx.bucketRemainingAfter,
+      kind: 'category',
+      label: names.category(tx.categoryId) ?? 'Category',
+      before: tx.categoryRemainingBefore,
+      after: tx.categoryRemainingAfter,
       suffix: 'left',
     });
   }

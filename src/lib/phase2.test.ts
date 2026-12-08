@@ -66,35 +66,35 @@ test('default account ignores transfers and unknown accounts', () => {
   assert.equal(pickDefaultAccountId([], []), null);
 });
 
-test('impactRows: expense shows account and bucket, transfers show only what moved', () => {
+test('impactRows: expense shows account and category, transfers show only what moved', () => {
   const names = {
     account: (id: number) => ({ 1: 'UPI', 2: 'Cash' })[id as 1 | 2],
-    bucket: (id: number) => ({ 1: 'Food' })[id as 1],
+    category: (id: number) => ({ 1: 'Food' })[id as 1],
   };
   const base = {
     accountId: null,
-    bucketId: null,
+    categoryId: null,
     accountBalanceBefore: null,
     accountBalanceAfter: null,
-    bucketRemainingBefore: null,
-    bucketRemainingAfter: null,
+    categoryRemainingBefore: null,
+    categoryRemainingAfter: null,
   };
 
   const expense = impactRows(
     {
       ...base,
       accountId: 1,
-      bucketId: 1,
+      categoryId: 1,
       accountBalanceBefore: 1240000,
       accountBalanceAfter: 1040000,
-      bucketRemainingBefore: 320000,
-      bucketRemainingAfter: 120000,
+      categoryRemainingBefore: 320000,
+      categoryRemainingAfter: 120000,
     },
     names,
   );
   assert.deepEqual(expense, [
     { kind: 'account', label: 'UPI', before: 1240000, after: 1040000, suffix: '' },
-    { kind: 'bucket', label: 'Food', before: 320000, after: 120000, suffix: 'left' },
+    { kind: 'category', label: 'Food', before: 320000, after: 120000, suffix: 'left' },
   ]);
 
   const income = impactRows(

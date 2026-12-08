@@ -1,0 +1,21 @@
+# Project rules
+
+## Contrast: light surfaces must set dark text and icons explicitly
+
+Any light/white surface (`#F5F5F5`, `#FFFFFF`, or a pastel accent used as a fill) MUST explicitly
+set `#050505` on its inner `<Text>` and icons.
+
+- Use the paired tokens: `bg-surfaceInverse` (`#F5F5F5`) with `text-textOnInverse` (`#050505`),
+  and `Colors.textOnInverse` for icons. Never use `bg-ink`, `text-canvas`, or an inherited colour.
+- Put the colour on the child `<AppText>` / `<MaterialCommunityIcons>`, never on the `<Pressable>` / `<View>`.
+- `AppText` has a default colour per variant; a `text-<colour>` in `className` replaces it
+  (`src/lib/text-color.ts`). Don't add inline `style={{ color }}` to fight it.
+- `src/lib/contrast.test.ts` audits the source tree and fails on violations. It scans the whole JSX
+  element under a light fill (`bg-surfaceInverse`, or a solid `backgroundColor` from `Colors.ink` /
+  `Pastels` / `CategoryColors` / `#F5F5F5` / `#FFFFFF`) for `<AppText>`, `<Amount>`, raw `<Text>`, `<MaterialCommunityIcons>`
+  and inline `style={{ color }}`. Run `npm test`.
+
+## Financial logic
+
+Every change to balances, budgets, splits, settlements, transfers, Safe-to-Spend, burn-rate or
+analytics needs automated exact-number tests (see "Mandatory Rule" in `spec.md`).

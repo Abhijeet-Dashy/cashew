@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
@@ -71,7 +71,7 @@ export default function PersonDetail() {
   return (
     <Screen>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={12} className="mb-4 h-10 w-10 items-center justify-center rounded-full border border-border bg-surface active:opacity-70">
-        <Ionicons name="chevron-back" size={20} color={Colors.ink} />
+        <MaterialCommunityIcons name="chevron-left" size={20} color={Colors.ink} />
       </Pressable>
 
       <View className="mb-6 items-center">
@@ -122,11 +122,11 @@ export default function PersonDetail() {
                 if (entry.direction !== 'lent') return null;
                 return (
                   <Card key={item.key} className="flex-row items-center gap-3 py-4">
-                    <Ionicons name="swap-horizontal-outline" size={22} color={Colors.muted} />
+                    <MaterialCommunityIcons name="swap-horizontal" size={22} color={Colors.muted} />
                     <View className="flex-1">
                       <AppText className="font-semibold text-sm">Evened out</AppText>
                       <AppText variant="caption">
-                        Cancelled against what you owed{lookups.bucket(s.bucketId) ? ` · ${lookups.bucket(s.bucketId)?.name} credited` : ''} · {formatWhen(s.timestamp)}
+                        Cancelled against what you owed{lookups.category(s.categoryId) ? ` · ${lookups.category(s.categoryId)?.name} credited` : ''} · {formatWhen(s.timestamp)}
                       </AppText>
                     </View>
                     <Amount paise={s.amount} tone="neutral" className="font-semibold" />
@@ -136,7 +136,7 @@ export default function PersonDetail() {
               const received = entry.direction === 'lent';
               return (
                 <Card key={item.key} className="flex-row items-center gap-3 py-4">
-                  <Ionicons name="checkmark-circle-outline" size={22} color={received ? Colors.inflow : Colors.muted} />
+                  <MaterialCommunityIcons name="check-circle-outline" size={22} color={received ? Colors.inflow : Colors.muted} />
                   <View className="flex-1">
                     <AppText className="font-semibold text-sm">{received ? 'Paid you back' : 'You paid back'}</AppText>
                     <AppText variant="caption">
@@ -152,7 +152,7 @@ export default function PersonDetail() {
             if (!e) return null;
             const tx = transactions.find((t) => t.id === e.transactionId);
             const lent = e.direction === 'lent';
-            const bucket = lookups.bucket(e.originBucketId);
+            const category = lookups.category(e.originCategoryId);
             const open = e.remainingAmount > 0;
             return (
               <Card key={item.key}>
@@ -163,7 +163,7 @@ export default function PersonDetail() {
                     </AppText>
                     <AppText variant="caption">
                       {lent ? `You paid ${formatINR(tx?.amount ?? 0)}` : `${person.name} paid your share`}
-                      {bucket ? ` · ${bucket.name}` : ''} · {formatWhen(item.ts)}
+                      {category ? ` · ${category.name}` : ''} · {formatWhen(item.ts)}
                     </AppText>
                   </View>
                   <View className="items-end">

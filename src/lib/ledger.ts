@@ -119,8 +119,9 @@ export function totals(balances: Iterable<PersonBalance>): { owedToYou: number; 
 // Settlement planning
 // ---------------------------------------------------------------------------------------
 
-export type SettleEntry = { id: number; remaining: number; originBucketId: number | null };
-export type BucketLedgerState = { monthlyLimit: number; currentSpent: number };
+export type SettleEntry = { id: number; remaining: number; originCategoryId: number | null };
+/** `monthlyLimit` null = an unlimited category: spending is tracked but there is no "left". */
+export type CategoryLedgerState = { monthlyLimit: number | null; currentSpent: number };
 
 export type SettlementAllocation = {
   entryId: number;
@@ -128,27 +129,27 @@ export type SettlementAllocation = {
   newRemaining: number;
   accountBefore: number;
   accountAfter: number;
-  /** Bucket credited (lent) or charged (borrowed); null when there is no bucket movement. */
-  bucketId: number | null;
-  bucketRemainingBefore: number | null;
-  bucketRemainingAfter: number | null;
+  /** Category credited (lent) or charged (borrowed); null when there is no category movement. */
+  categoryId: number | null;
+  categoryRemainingBefore: number | null;
+  categoryRemainingAfter: number | null;
 };
 
 export type SettlementPlan = {
   allocations: SettlementAllocation[];
   finalAccountBalance: number;
-  /** New `current_spent` for every bucket that was credited or charged. */
-  finalBucketSpent: Map<number, number>;
+  /** New `current_spent` for every category that was credited or charged. */
+  finalCategorySpent: Map<number, number>;
 };
 
 /**
  * Applies a (full or partial) repayment across entries, oldest first. Real accounts and
- * virtual buckets always move together (pure cash basis):
+ * virtual categories always move together (pure cash basis):
  *
- * - `lent` (a friend pays you back): account +amount AND the bucket is credited the same
- *   amount — the entry's ORIGIN bucket, or `bucketOverrideId` if the user redirected it.
- * - `borrowed` (you pay a friend back): account −amount AND the bucket is charged the same
- *   amount — pre-selected to the entry's origin bucket, or `bucketOverrideId`. A borrowed
+ * - `lent` (a friend pays you back): account +amount AND the category is credited the same
+ *   amount — the entry's ORIGIN category, or `categoryOverrideId` if the user redirected it.
+ * - `borrowed` (you pay a friend back): account −amount AND the category is charged the same
+ *   amount — pre-selected to the entry's origin category, or `categoryOverrideId`. A borrowed
  *   entry charges nothing when it is logged; the money moves only now.
  */
 export function planSettlement(input: {
@@ -156,8 +157,8 @@ export function planSettlement(input: {
   entries: readonly SettleEntry[];
   amount: number;
   accountBalance: number;
-  buckets: ReadonlyMap<number, BucketLedgerState>;
-  bucketOverrideId?: number | null;
+  categories: ReadonlyMap<number, CategoryLedgerState>;
+  categoryOverrideId?: number | null;
 }): SettlementPlan {
   assertAmount(input.amount);
   const open = input.entries.filter((e) => e.remaining > 0);
@@ -166,8 +167,8 @@ export function planSettlement(input: {
   if (input.amount > owed) throw new FinanceError('That’s more than what’s owed.');
 
   const spent = new Map<number, number>();
-  const limit = new Map<number, number>();
-  for (const [id, b] of input.buckets) {
+  const limit = new Map<number, number | null>();
+  for (const [id, b] of input.categories) {
     spent.set(id, b.currentSpent);
     limit.set(id, b.monthlyLimit);
   }
@@ -185,22 +186,22 @@ export function planSettlement(input: {
     const accountBefore = balance;
     balance += input.direction === 'lent' ? take : -take;
 
-    let bucketId: number | null = null;
+    let categoryId: number | null = null;
     let before: number | null = null;
     let after: number | null = null;
-    bucketId = input.bucketOverrideId ?? entry.originBucketId;
-    if (bucketId !== null) {
-      const currentSpent = spent.get(bucketId);
-      const bucketLimit = limit.get(bucketId);
-      if (currentSpent === undefined || bucketLimit === undefined) {
-        throw new FinanceError('That bucket no longer exists.');
+    categoryId = input.categoryOverrideId ?? entry.originCategoryId;
+    if (categoryId !== null) {
+      const currentSpent = spent.get(categoryId);
+      const categoryLimit = limit.get(categoryId);
+      if (currentSpent === undefined || categoryLimit === undefined) {
+        throw new FinanceError('That category no longer exists.');
       }
       // lent: they pay you, spending is credited back. borrowed: you pay, spending is charged.
       const newSpent = input.direction === 'lent' ? currentSpent - take : currentSpent + take;
-      before = bucketLimit - currentSpent;
-      spent.set(bucketId, newSpent);
-      after = bucketLimit - newSpent;
-      touched.add(bucketId);
+      before = categoryLimit === null ? null : categoryLimit - currentSpent;
+      spent.set(categoryId, newSpent);
+      after = categoryLimit === null ? null : categoryLimit - newSpent;
+      touched.add(categoryId);
     }
 
     allocations.push({
@@ -209,45 +210,45 @@ export function planSettlement(input: {
       newRemaining: entry.remaining - take,
       accountBefore,
       accountAfter: balance,
-      bucketId,
-      bucketRemainingBefore: before,
-      bucketRemainingAfter: after,
+      categoryId,
+      categoryRemainingBefore: before,
+      categoryRemainingAfter: after,
     });
   }
 
-  const finalBucketSpent = new Map<number, number>();
-  for (const id of touched) finalBucketSpent.set(id, spent.get(id) as number);
-  return { allocations, finalAccountBalance: balance, finalBucketSpent };
+  const finalCategorySpent = new Map<number, number>();
+  for (const id of touched) finalCategorySpent.set(id, spent.get(id) as number);
+  return { allocations, finalAccountBalance: balance, finalCategorySpent };
 }
 
 /**
  * Collapses per-entry allocations into the single Before → After snapshot stored on the
- * settlement transaction. The bucket part is only meaningful when ONE bucket was credited.
+ * settlement transaction. The category part is only meaningful when ONE category was credited.
  */
 export function summarizeSettlement(plan: SettlementPlan): {
   accountBalanceBefore: number;
   accountBalanceAfter: number;
-  bucketId: number | null;
-  bucketRemainingBefore: number | null;
-  bucketRemainingAfter: number | null;
+  categoryId: number | null;
+  categoryRemainingBefore: number | null;
+  categoryRemainingAfter: number | null;
 } {
   const first = plan.allocations[0];
   const last = plan.allocations[plan.allocations.length - 1];
   if (!first || !last) throw new FinanceError('Nothing to settle.');
 
-  // Allocations without a bucket (e.g. the cash leg of a borrowed repayment) don't count.
-  const withBucket = plan.allocations.filter((a) => a.bucketId !== null);
-  const bucketIds = new Set(withBucket.map((a) => a.bucketId));
-  const firstB = withBucket[0];
-  const lastB = withBucket[withBucket.length - 1];
-  const single = bucketIds.size === 1 && firstB && lastB ? { first: firstB, last: lastB } : null;
+  // Allocations without a category (e.g. the cash leg of a borrowed repayment) don't count.
+  const withCategory = plan.allocations.filter((a) => a.categoryId !== null);
+  const categoryIds = new Set(withCategory.map((a) => a.categoryId));
+  const firstB = withCategory[0];
+  const lastB = withCategory[withCategory.length - 1];
+  const single = categoryIds.size === 1 && firstB && lastB ? { first: firstB, last: lastB } : null;
 
   return {
     accountBalanceBefore: first.accountBefore,
     accountBalanceAfter: last.accountAfter,
-    bucketId: single ? single.first.bucketId : null,
-    bucketRemainingBefore: single ? single.first.bucketRemainingBefore : null,
-    bucketRemainingAfter: single ? single.last.bucketRemainingAfter : null,
+    categoryId: single ? single.first.categoryId : null,
+    categoryRemainingBefore: single ? single.first.categoryRemainingBefore : null,
+    categoryRemainingAfter: single ? single.last.categoryRemainingAfter : null,
   };
 }
 
@@ -259,7 +260,7 @@ export type NetEntry = {
   id: number;
   direction: 'lent' | 'borrowed';
   remaining: number;
-  originBucketId: number | null;
+  originCategoryId: number | null;
   /** Epoch ms; entries are consumed oldest first (id breaks ties). */
   createdAt: number;
 };
@@ -274,7 +275,7 @@ export type OffsetPair = {
 export type NetSettlementPlan = {
   /** Who pays whom in cash after the offset; null when the two sides cancel exactly. */
   cashDirection: 'lent' | 'borrowed' | null;
-  /** Total cancelled against each other — no cash and no bucket moves for this part. */
+  /** Total cancelled against each other — no cash and no category moves for this part. */
   offsetTotal: number;
   offsets: OffsetPair[];
   cash: SettlementPlan | null;
@@ -283,7 +284,7 @@ export type NetSettlementPlan = {
   /** Offset legs (nothing moves) followed by cash legs — what the snapshot is built from. */
   allocations: SettlementAllocation[];
   finalAccountBalance: number;
-  finalBucketSpent: Map<number, number>;
+  finalCategorySpent: Map<number, number>;
 };
 
 export const byAge = (a: { createdAt: number; id: number }, b: { createdAt: number; id: number }) =>
@@ -309,11 +310,11 @@ export function netOf(entries: readonly Pick<NetEntry, 'direction' | 'remaining'
  * Settles a person against their NET balance, on a pure cash basis.
  *
  * 1. Opposing open entries cancel first, oldest first, by min(totalLent, totalBorrowed).
- *    This only updates the ledger: no account and no bucket moves, because a borrowed entry
+ *    This only updates the ledger: no account and no category moves, because a borrowed entry
  *    charged nothing when it was logged and the lent side is simply being paid in kind.
  * 2. `amount` of real cash then settles what is left on the remaining side, and the account
- *    and a bucket always move together: a friend paying you credits both, paying a friend
- *    debits both (bucket = `bucketOverrideId` ?? the entry's origin bucket).
+ *    and a category always move together: a friend paying you credits both, paying a friend
+ *    debits both (category = `categoryOverrideId` ?? the entry's origin category).
  *
  * `amount` may be 0 only to clear entries that cancel exactly (net = 0).
  */
@@ -321,9 +322,9 @@ export function planNetSettlement(input: {
   entries: readonly NetEntry[];
   amount: number;
   accountBalance: number;
-  buckets: ReadonlyMap<number, BucketLedgerState>;
-  /** The bucket the cash credits (lent) or charges (borrowed) instead of each entry's origin. */
-  bucketOverrideId?: number | null;
+  categories: ReadonlyMap<number, CategoryLedgerState>;
+  /** The category the cash credits (lent) or charges (borrowed) instead of each entry's origin. */
+  categoryOverrideId?: number | null;
 }): NetSettlementPlan {
   if (!Number.isInteger(input.amount) || input.amount < 0) {
     throw new FinanceError('Amount must be a whole number of paise.');
@@ -368,9 +369,9 @@ export function planNetSettlement(input: {
       newRemaining: lRem - take,
       accountBefore: input.accountBalance,
       accountAfter: input.accountBalance, // an offset moves no cash
-      bucketId: null,
-      bucketRemainingBefore: null,
-      bucketRemainingAfter: null,
+      categoryId: null,
+      categoryRemainingBefore: null,
+      categoryRemainingAfter: null,
     });
   }
 
@@ -383,12 +384,12 @@ export function planNetSettlement(input: {
       entries: (cashDirection === 'lent' ? lent : borrowed).map((e) => ({
         id: e.id,
         remaining: remaining.get(e.id) as number,
-        originBucketId: e.originBucketId,
+        originCategoryId: e.originCategoryId,
       })),
       amount: input.amount,
       accountBalance: input.accountBalance,
-      buckets: input.buckets,
-      bucketOverrideId: input.bucketOverrideId ?? null,
+      categories: input.categories,
+      categoryOverrideId: input.categoryOverrideId ?? null,
     });
     for (const a of cash.allocations) remaining.set(a.entryId, a.newRemaining);
     allocations.push(...cash.allocations);
@@ -407,7 +408,7 @@ export function planNetSettlement(input: {
     finalRemaining,
     allocations,
     finalAccountBalance: cash ? cash.finalAccountBalance : input.accountBalance,
-    finalBucketSpent: cash ? cash.finalBucketSpent : new Map(),
+    finalCategorySpent: cash ? cash.finalCategorySpent : new Map(),
   };
 }
 

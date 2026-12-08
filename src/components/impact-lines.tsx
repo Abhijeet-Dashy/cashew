@@ -10,8 +10,8 @@ export function ImpactLines({ rows }: { rows: ImpactRow[] }) {
   return (
     <View className="gap-2.5">
       {rows.map((row) => {
-        // A bucket dipping below zero is the one time we nudge with amber.
-        const overspent = row.kind === 'bucket' && row.after < 0;
+        // A category dipping below zero is the one time we nudge with amber.
+        const overspent = row.kind === 'category' && row.after < 0;
         return (
           <View key={`${row.kind}-${row.label}`} className="flex-row items-center justify-between">
             <AppText variant="caption" numberOfLines={1} className="mr-3 flex-shrink">

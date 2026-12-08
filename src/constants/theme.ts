@@ -10,8 +10,8 @@ export const Pastels = tokens.pastels;
 export const Radii = tokens.radii;
 export const Fonts = tokens.fonts;
 
-/** Ordered pastel palette for assigning bucket colors. */
-export const BucketColors = [
+/** Ordered pastel palette for assigning category colors. */
+export const CategoryColors = [
   Pastels.sage,
   Pastels.lavender,
   Pastels.sand,

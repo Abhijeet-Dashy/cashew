@@ -26,12 +26,12 @@ type TxRow = {
   title: string;
   accountId: number | null;
   toAccountId: number | null;
-  bucketId: number | null;
-  toBucketId: number | null;
+  categoryId: number | null;
+  toCategoryId: number | null;
   accountBalanceBefore: number | null;
   accountBalanceAfter: number | null;
-  bucketRemainingBefore: number | null;
-  bucketRemainingAfter: number | null;
+  categoryRemainingBefore: number | null;
+  categoryRemainingAfter: number | null;
   timestamp: number;
   isSplit: boolean;
 };
@@ -39,10 +39,10 @@ type TxRow = {
 const nameOf = (list: readonly Named[], id: number | null) => (id === null ? '' : (list.find((x) => x.id === id)?.name ?? ''));
 const money = (p: number | null) => (p === null ? '' : paiseToDecimal(p));
 
-export function transactionsCsv(txs: readonly TxRow[], accounts: readonly Named[], buckets: readonly Named[]): string {
+export function transactionsCsv(txs: readonly TxRow[], accounts: readonly Named[], categories: readonly Named[]): string {
   const header = [
-    'Date (UTC)', 'Type', 'Title', 'Amount', 'Your share', 'Account', 'To account', 'Bucket', 'To bucket',
-    'Account before', 'Account after', 'Bucket left before', 'Bucket left after', 'Split',
+    'Date (UTC)', 'Type', 'Title', 'Amount', 'Your share', 'Account', 'To account', 'Category', 'To category',
+    'Account before', 'Account after', 'Category left before', 'Category left after', 'Split',
   ];
   const rows = [...txs]
     .sort((a, b) => a.timestamp - b.timestamp || a.id - b.id)
@@ -54,23 +54,23 @@ export function transactionsCsv(txs: readonly TxRow[], accounts: readonly Named[
       money(t.userShareAmount),
       csvCell(nameOf(accounts, t.accountId), { text: true }),
       csvCell(nameOf(accounts, t.toAccountId), { text: true }),
-      csvCell(nameOf(buckets, t.bucketId), { text: true }),
-      csvCell(nameOf(buckets, t.toBucketId), { text: true }),
+      csvCell(nameOf(categories, t.categoryId), { text: true }),
+      csvCell(nameOf(categories, t.toCategoryId), { text: true }),
       money(t.accountBalanceBefore),
       money(t.accountBalanceAfter),
-      money(t.bucketRemainingBefore),
-      money(t.bucketRemainingAfter),
+      money(t.categoryRemainingBefore),
+      money(t.categoryRemainingAfter),
       t.isSplit ? 'yes' : 'no',
     ]);
   return toCsv([header, ...rows]);
 }
 
 type EntryRow = {
-  id: number; transactionId: number; personId: number; originBucketId: number | null;
+  id: number; transactionId: number; personId: number; originCategoryId: number | null;
   direction: string; originalAmount: number; remainingAmount: number; status: string; createdAt: number;
 };
 type SettlementRow = {
-  id: number; ledgerEntryId: number; personId: number; amount: number; accountId: number; bucketId: number | null;
+  id: number; ledgerEntryId: number; personId: number; amount: number; accountId: number; categoryId: number | null;
   accountBalanceBefore: number; accountBalanceAfter: number; timestamp: number;
 };
 
@@ -80,23 +80,23 @@ export function ledgerCsv(
   settlements: readonly SettlementRow[],
   people: readonly Named[],
   accounts: readonly Named[],
-  buckets: readonly Named[],
+  categories: readonly Named[],
   txs: readonly { id: number; title: string }[],
 ): string {
-  const header = ['Person', 'Row', 'Date (UTC)', 'Direction', 'For', 'Amount', 'Remaining', 'Status', 'Account', 'Bucket'];
+  const header = ['Person', 'Row', 'Date (UTC)', 'Direction', 'For', 'Amount', 'Remaining', 'Status', 'Account', 'Category'];
   const lines: string[][] = [];
   for (const e of [...entries].sort((a, b) => a.personId - b.personId || a.id - b.id)) {
     const person = csvCell(nameOf(people, e.personId), { text: true });
     lines.push([
       person, 'entry', new Date(e.createdAt).toISOString(), e.direction,
       csvCell(txs.find((t) => t.id === e.transactionId)?.title ?? '', { text: true }),
-      money(e.originalAmount), money(e.remainingAmount), e.status, '', csvCell(nameOf(buckets, e.originBucketId), { text: true }),
+      money(e.originalAmount), money(e.remainingAmount), e.status, '', csvCell(nameOf(categories, e.originCategoryId), { text: true }),
     ]);
     for (const s of settlements.filter((x) => x.ledgerEntryId === e.id).sort((a, b) => a.timestamp - b.timestamp || a.id - b.id)) {
       const moved = s.accountBalanceBefore !== s.accountBalanceAfter;
       lines.push([
         person, moved ? 'payment' : 'offset', new Date(s.timestamp).toISOString(), e.direction, '',
-        money(s.amount), '', '', moved ? csvCell(nameOf(accounts, s.accountId), { text: true }) : '', csvCell(nameOf(buckets, s.bucketId), { text: true }),
+        money(s.amount), '', '', moved ? csvCell(nameOf(accounts, s.accountId), { text: true }) : '', csvCell(nameOf(categories, s.categoryId), { text: true }),
       ]);
     }
   }

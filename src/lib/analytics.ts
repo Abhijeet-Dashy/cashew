@@ -2,48 +2,53 @@
  * Insights math, derived from the transaction log (never from the running `current_spent`,
  * so a budget-cycle reset can't rewrite history). All amounts are integer paise.
  *
- * What counts as spending (pure cash basis, matching how buckets move):
- *  - an expense paid from an account: +amount to its bucket
- *  - a lent repayment credited back to a bucket: −amount (reduces net spend)
- *  - a borrowed repayment charged to a bucket: +amount
+ * What counts as spending (pure cash basis, matching how categories move):
+ *  - an expense paid from an account: +amount to its category
+ *  - a lent repayment credited back to a category: −amount (reduces net spend)
+ *  - a borrowed repayment charged to a category: +amount
  *  - a borrowed entry just logged, entry offsets, and TRANSFERS: nothing.
- * Settlements are read from the per-entry `settlements` rows, which carry exact bucket and
- * account snapshots even when one payment spans several buckets.
+ * Settlements are read from the per-entry `settlements` rows, which carry exact category and
+ * account snapshots even when one payment spans several categories.
+ *
+ * Deleting a category nulls `category_id` on its history. That spend must not vanish from the
+ * totals, so a null-category expense or cash settlement still counts — it is just "uncategorised".
  */
 
 export type TxLike = {
   type: 'expense' | 'income' | 'transfer' | 'settlement';
   amount: number;
   accountId: number | null;
-  bucketId: number | null;
+  categoryId: number | null;
   timestamp: number;
 };
 
 export type SettlementLike = {
   amount: number;
   accountId: number;
-  bucketId: number | null;
+  categoryId: number | null;
   accountBalanceBefore: number;
   accountBalanceAfter: number;
-  bucketRemainingBefore: number | null;
-  bucketRemainingAfter: number | null;
   timestamp: number;
 };
 
-export type SpendEvent = { ts: number; bucketId: number; /** change in `current_spent` */ delta: number };
+/** `categoryId` is null for spend whose category was deleted: it counts in totals but has no category row. */
+export type SpendEvent = { ts: number; categoryId: number | null; /** change in `current_spent` */ delta: number };
 export type CashEvent = { ts: number; accountId: number; kind: 'income' | 'expense' | 'settleIn' | 'settleOut'; amount: number };
 
 export function spendEvents(txs: readonly TxLike[], settlements: readonly SettlementLike[]): SpendEvent[] {
   const out: SpendEvent[] = [];
   for (const t of txs) {
-    if (t.type === 'expense' && t.accountId !== null && t.bucketId !== null) {
-      out.push({ ts: t.timestamp, bucketId: t.bucketId, delta: t.amount });
+    if (t.type === 'expense' && t.accountId !== null) {
+      out.push({ ts: t.timestamp, categoryId: t.categoryId, delta: t.amount });
     }
   }
   for (const s of settlements) {
-    if (s.bucketId === null || s.bucketRemainingBefore === null || s.bucketRemainingAfter === null) continue;
-    const delta = s.bucketRemainingBefore - s.bucketRemainingAfter;
-    if (delta !== 0) out.push({ ts: s.timestamp, bucketId: s.bucketId, delta });
+    // A lent repayment (account went up) credits the category; a borrowed repayment charges it.
+    // Direction comes from the cash movement, so it works for categories with no limit too.
+    // Offsets move no cash (change 0) and are skipped; a null category here means it was deleted.
+    const change = s.accountBalanceAfter - s.accountBalanceBefore;
+    if (change > 0) out.push({ ts: s.timestamp, categoryId: s.categoryId, delta: -s.amount });
+    else if (change < 0) out.push({ ts: s.timestamp, categoryId: s.categoryId, delta: s.amount });
   }
   return out;
 }
@@ -63,30 +68,52 @@ export function cashEvents(txs: readonly TxLike[], settlements: readonly Settlem
   return out;
 }
 
+export type AccountSpendEvent = { ts: number; accountId: number; /** change in the account's net monthly spend */ delta: number };
+
+/**
+ * Net spend per ACCOUNT: expenses and repayments you pay out add to it, repayments you
+ * receive reduce it. Income and transfers are not spending.
+ */
+export function accountSpendEvents(txs: readonly TxLike[], settlements: readonly SettlementLike[]): AccountSpendEvent[] {
+  const out: AccountSpendEvent[] = [];
+  for (const t of txs) {
+    if (t.type === 'expense' && t.accountId !== null) out.push({ ts: t.timestamp, accountId: t.accountId, delta: t.amount });
+  }
+  for (const s of settlements) {
+    const change = s.accountBalanceAfter - s.accountBalanceBefore;
+    if (change !== 0) out.push({ ts: s.timestamp, accountId: s.accountId, delta: -change });
+  }
+  return out;
+}
+
 type Range = { start: number; end: number };
 const within = (ts: number, r: Range) => ts >= r.start && ts < r.end;
 
 export type SpendSummary = {
   /** Money spent: expenses plus borrowed repayments. */
   spent: number;
-  /** Repayments credited back to buckets. */
+  /** Repayments credited back to categories. */
   creditedBack: number;
   /** spent − creditedBack. */
   net: number;
-  byBucket: Map<number, number>;
+  byCategory: Map<number, number>;
+  /** Net spend whose category was deleted (already included in spent / creditedBack / net). */
+  uncategorized: number;
 };
 
 export function spendSummary(events: readonly SpendEvent[], range: Range): SpendSummary {
   let spent = 0;
   let creditedBack = 0;
-  const byBucket = new Map<number, number>();
+  let uncategorized = 0;
+  const byCategory = new Map<number, number>();
   for (const e of events) {
     if (!within(e.ts, range)) continue;
     if (e.delta > 0) spent += e.delta;
     else creditedBack += -e.delta;
-    byBucket.set(e.bucketId, (byBucket.get(e.bucketId) ?? 0) + e.delta);
+    if (e.categoryId === null) uncategorized += e.delta;
+    else byCategory.set(e.categoryId, (byCategory.get(e.categoryId) ?? 0) + e.delta);
   }
-  return { spent, creditedBack, net: spent - creditedBack, byBucket };
+  return { spent, creditedBack, net: spent - creditedBack, byCategory, uncategorized };
 }
 
 /** Cumulative net spend at the end of each day of the month, up to `throughDay` (1-based). */

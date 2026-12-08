@@ -1,0 +1,260 @@
+/**
+ * Curated MaterialCommunityIcons for the Icon Picker, grouped and tagged with search keywords.
+ * Every `name` must exist in the MaterialCommunityIcons glyph map (the test suite checks this).
+ */
+export type CatalogIcon = { name: string; keywords: readonly string[] };
+export type IconGroup = { id: string; title: string; icons: readonly CatalogIcon[] };
+
+const icon = (name: string, keywords: string): CatalogIcon => ({ name, keywords: keywords.split(' ').filter(Boolean) });
+
+export const ICON_GROUPS: readonly IconGroup[] = [
+  {
+    id: 'food',
+    title: 'Food & Drink',
+    icons: [
+      icon('silverware-fork-knife', 'food meal restaurant dining eat lunch dinner'),
+      icon('coffee-outline', 'coffee cafe tea chai espresso'),
+      icon('pizza', 'pizza fast food slice'),
+      icon('hamburger', 'burger fast food snack'),
+      icon('noodles', 'noodle ramen maggi pasta meal'),
+      icon('cup-outline', 'cup drink beverage juice'),
+      icon('beer-outline', 'beer pub bar alcohol drink'),
+      icon('cake-variant-outline', 'cake dessert birthday bakery'),
+      icon('ice-cream', 'ice cream dessert sweet'),
+      icon('food-apple-outline', 'fruit apple healthy snack'),
+      icon('cart-outline', 'grocery groceries supermarket cart'),
+      icon('baguette', 'bread bakery baguette'),
+      icon('food-drumstick-outline', 'chicken meat drumstick non-veg'),
+      icon('fish', 'fish seafood'),
+      icon('carrot', 'vegetable veggies carrot sabzi'),
+      icon('food-croissant', 'croissant bakery breakfast'),
+      icon('glass-wine', 'wine drinks party alcohol'),
+      icon('bottle-soda-outline', 'soda cola soft drink bottle'),
+      icon('egg-outline', 'egg breakfast'),
+      icon('french-fries', 'fries snack fast food'),
+      icon('food-takeout-box-outline', 'takeout delivery swiggy zomato order'),
+      icon('baby-bottle-outline', 'milk baby bottle dairy'),
+    ],
+  },
+  {
+    id: 'travel',
+    title: 'Travel & Transit',
+    icons: [
+      icon('airplane', 'flight plane airport trip fly'),
+      icon('train', 'train railway irctc metro'),
+      icon('bus', 'bus transit commute'),
+      icon('car-outline', 'car drive cab ride'),
+      icon('taxi', 'taxi cab uber ola ride'),
+      icon('motorbike', 'bike motorcycle scooter two-wheeler'),
+      icon('bicycle', 'bicycle cycle cycling'),
+      icon('gas-station-outline', 'fuel petrol diesel gas pump'),
+      icon('map-marker-outline', 'location place pin map'),
+      icon('compass-outline', 'compass explore direction trip'),
+      icon('bag-suitcase-outline', 'luggage suitcase trip vacation baggage'),
+      icon('ferry', 'ferry boat ship water'),
+      icon('subway-variant', 'subway metro underground'),
+      icon('rickshaw', 'auto rickshaw tuk-tuk'),
+      icon('airport', 'airport terminal'),
+      icon('bed-outline', 'hotel stay bed hostel lodging'),
+      icon('tent', 'camping tent outdoors'),
+      icon('map-outline', 'map route navigation'),
+      icon('parking', 'parking lot garage'),
+      icon('highway', 'toll highway road'),
+      icon('beach', 'beach holiday vacation'),
+      icon('terrain', 'mountain trek hiking terrain'),
+    ],
+  },
+  {
+    id: 'shopping',
+    title: 'Shopping & Home',
+    icons: [
+      icon('shopping-outline', 'shopping bag shop retail'),
+      icon('cart', 'cart shop store buy'),
+      icon('hanger', 'clothes hanger wardrobe fashion'),
+      icon('tshirt-crew-outline', 'tshirt shirt clothes apparel'),
+      icon('shoe-sneaker', 'shoe sneaker footwear'),
+      icon('sofa-outline', 'sofa couch furniture living room'),
+      icon('lamp-outline', 'lamp light decor'),
+      icon('broom', 'broom clean cleaning sweep'),
+      icon('washing-machine', 'laundry washing machine clothes wash'),
+      icon('home-outline', 'home house rent'),
+      icon('gift-outline', 'gift present surprise'),
+      icon('store-outline', 'store shop market mall'),
+      icon('tag-outline', 'tag label sale price'),
+      icon('bag-personal-outline', 'bag backpack purse'),
+      icon('watch', 'watch accessory wristwatch'),
+      icon('glasses', 'glasses spectacles eyewear'),
+      icon('ring', 'ring jewellery jewelry'),
+      icon('hammer-screwdriver', 'repair hardware diy maintenance'),
+      icon('bed-king-outline', 'bed mattress bedroom'),
+      icon('fridge-outline', 'fridge appliance kitchen'),
+      icon('shower', 'shower bathroom'),
+      icon('flower-outline', 'flower plant garden decor'),
+    ],
+  },
+  {
+    id: 'finance',
+    title: 'Bills & Finance',
+    icons: [
+      icon('receipt-text-outline', 'receipt bill invoice subscription'),
+      icon('credit-card-outline', 'credit card debit card payment'),
+      icon('bank', 'bank account savings'),
+      icon('cash', 'cash money notes'),
+      icon('wallet-outline', 'wallet money purse'),
+      icon('sim-outline', 'sim mobile recharge prepaid'),
+      icon('wifi', 'wifi internet broadband'),
+      icon('lightning-bolt-outline', 'electricity power bill current'),
+      icon('water-outline', 'water bill tap'),
+      icon('phone-outline', 'phone mobile call'),
+      icon('scale-balance', 'balance correction adjustment scale'),
+      icon('percent-outline', 'percent interest tax discount'),
+      icon('piggy-bank-outline', 'savings piggy bank deposit'),
+      icon('chart-line', 'investment stocks growth chart'),
+      icon('cash-multiple', 'cash money salary income'),
+      icon('currency-inr', 'rupee inr india currency'),
+      icon('hand-coin-outline', 'loan lend borrow coins'),
+      icon('safe', 'safe locker vault'),
+      icon('file-document-outline', 'document paper statement'),
+      icon('calculator-variant-outline', 'calculator math budget'),
+      icon('shield-check-outline', 'insurance protection secure'),
+      icon('gas-cylinder', 'gas cylinder lpg cooking'),
+    ],
+  },
+  {
+    id: 'health',
+    title: 'Health & Grooming',
+    icons: [
+      icon('heart-pulse', 'health heartbeat pulse medical'),
+      icon('pill', 'medicine pill tablet pharmacy'),
+      icon('hospital-box-outline', 'hospital clinic doctor emergency'),
+      icon('dumbbell', 'gym workout dumbbell fitness weights'),
+      icon('run', 'run running jog exercise'),
+      icon('yoga', 'yoga meditation stretch'),
+      icon('content-cut', 'haircut hair salon barber scissors trim'),
+      icon('face-man-outline', 'face man grooming beard'),
+      icon('face-woman-outline', 'face woman beauty makeup'),
+      icon('mirror', 'mirror salon grooming'),
+      icon('toothbrush', 'toothbrush dental teeth dentist'),
+      icon('spa-outline', 'spa massage relax wellness'),
+      icon('stethoscope', 'doctor checkup consultation'),
+      icon('needle', 'injection vaccine syringe'),
+      icon('bandage', 'bandage first aid injury'),
+      icon('tooth-outline', 'tooth dentist dental'),
+      icon('eye-outline', 'eye optician vision lens'),
+      icon('hand-wash-outline', 'hygiene soap wash hands'),
+      icon('lipstick', 'lipstick makeup cosmetics beauty'),
+      icon('bottle-tonic-plus-outline', 'tonic supplement vitamins'),
+      icon('swim', 'swim swimming pool'),
+      icon('bike', 'cycling bike workout'),
+    ],
+  },
+  {
+    id: 'entertainment',
+    title: 'Entertainment & Media',
+    icons: [
+      icon('movie-open-outline', 'movie film cinema theatre'),
+      icon('music', 'music song spotify concert'),
+      icon('gamepad-variant-outline', 'game gaming controller play'),
+      icon('headphones', 'headphones audio music podcast'),
+      icon('television', 'tv television netflix show'),
+      icon('ticket-outline', 'ticket event show entry'),
+      icon('camera-outline', 'camera photo photography'),
+      icon('book-open-page-variant-outline', 'book reading novel'),
+      icon('palette-outline', 'art palette paint creative'),
+      icon('party-popper', 'party celebration fun'),
+      icon('youtube', 'youtube video streaming'),
+      icon('guitar-acoustic', 'guitar music instrument'),
+      icon('microphone-outline', 'mic microphone karaoke podcast'),
+      icon('controller-classic-outline', 'console arcade gaming'),
+      icon('dice-multiple-outline', 'dice board game casual'),
+      icon('theater', 'theatre drama stage show'),
+      icon('image-multiple-outline', 'photos gallery pictures'),
+      icon('cards-playing-outline', 'cards playing poker'),
+      icon('bowling', 'bowling alley sport'),
+      icon('soccer', 'football soccer sport match'),
+      icon('basketball', 'basketball sport'),
+      icon('crown-outline', 'premium vip crown subscription'),
+    ],
+  },
+  {
+    id: 'work',
+    title: 'Work & Tech',
+    icons: [
+      icon('briefcase-outline', 'work job office business'),
+      icon('laptop', 'laptop computer work'),
+      icon('monitor', 'monitor screen display desktop'),
+      icon('code-tags', 'code programming developer coding'),
+      icon('school-outline', 'school college education fees'),
+      icon('notebook-outline', 'notebook notes journal stationery'),
+      icon('cloud-outline', 'cloud hosting server storage'),
+      icon('tools', 'tools repair work'),
+      icon('wrench-outline', 'wrench fix repair spanner'),
+      icon('printer-outline', 'printer print xerox'),
+      icon('keyboard-outline', 'keyboard typing peripheral'),
+      icon('cellphone', 'smartphone mobile device'),
+      icon('server', 'server hosting backend'),
+      icon('email-outline', 'email mail post'),
+      icon('account-group-outline', 'team meeting people group'),
+      icon('presentation', 'presentation slides pitch'),
+      icon('pencil-outline', 'pencil write stationery'),
+      icon('lan', 'network lan internet'),
+      icon('chip', 'chip hardware electronics'),
+      icon('headset', 'headset support call center'),
+      icon('certificate-outline', 'certificate course exam'),
+      icon('bookshelf', 'books library study'),
+    ],
+  },
+  {
+    id: 'general',
+    title: 'General & Misc',
+    icons: [
+      icon('shape-outline', 'shape misc other general'),
+      icon('star-outline', 'star favourite favorite'),
+      icon('heart-outline', 'heart love favourite'),
+      icon('tag-heart-outline', 'tag wishlist favourite'),
+      icon('paw', 'paw pet dog cat animal'),
+      icon('leaf', 'leaf nature plant eco'),
+      icon('umbrella-outline', 'umbrella rain weather'),
+      icon('clock-outline', 'clock time schedule'),
+      icon('calendar-month-outline', 'calendar date month schedule'),
+      icon('shield-outline', 'shield security protect'),
+      icon('dots-grid', 'dots grid more other'),
+      icon('lightbulb-outline', 'idea bulb light tip'),
+      icon('bell-outline', 'bell reminder alert notification'),
+      icon('flag-outline', 'flag goal milestone'),
+      icon('baby-face-outline', 'baby kid child'),
+      icon('dog', 'dog pet puppy'),
+      icon('cat', 'cat pet kitten'),
+      icon('hand-heart-outline', 'donation charity gift help'),
+      icon('lock-outline', 'lock private secure'),
+      icon('key-outline', 'key access rent'),
+      icon('weather-sunny', 'sun weather summer'),
+      icon('snowflake', 'snow winter cold'),
+    ],
+  },
+];
+
+export const ALL_ICONS: readonly (CatalogIcon & { groupId: string; groupTitle: string })[] = ICON_GROUPS.flatMap((g) =>
+  g.icons.map((i) => ({ ...i, groupId: g.id, groupTitle: g.title })),
+);
+
+const normalize = (s: string) => s.toLowerCase().replace(/[-_]+/g, ' ').trim();
+
+/** Does one search term match this icon's name (hyphens ignored) or any of its keyword tags? */
+function termMatches(entry: CatalogIcon, term: string): boolean {
+  if (normalize(entry.name).includes(term)) return true;
+  return entry.keywords.some((k) => normalize(k).includes(term));
+}
+
+/**
+ * Filters the catalog by a free-text query. Every whitespace-separated term must match either the
+ * icon's name or one of its keyword tags, so "hair cut" and "coffee" both work. Groups with no
+ * matches are dropped; an empty query returns everything.
+ */
+export function searchIcons(query: string, groups: readonly IconGroup[] = ICON_GROUPS): IconGroup[] {
+  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return [...groups];
+  return groups
+    .map((g) => ({ ...g, icons: g.icons.filter((i) => terms.every((t) => termMatches(i, t))) }))
+    .filter((g) => g.icons.length > 0);
+}

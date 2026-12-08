@@ -1,5 +1,5 @@
-import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { triggerHaptic } from '@/lib/haptics';
 import { Pressable, View } from 'react-native';
 
 import { Colors } from '@/constants/theme';
@@ -28,12 +28,12 @@ export function Numpad({ onKey }: NumpadProps) {
               accessibilityRole="button"
               accessibilityLabel={key === 'back' ? 'Delete' : key === '.' ? 'Decimal point' : key}
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                triggerHaptic('light');
                 onKey(key);
               }}
               className="h-14 flex-1 items-center justify-center rounded-2xl active:bg-surface">
               {key === 'back' ? (
-                <Ionicons name="backspace-outline" size={24} color={Colors.ink} />
+                <MaterialCommunityIcons name="backspace-outline" size={24} color={Colors.ink} />
               ) : (
                 <AppText className="font-medium text-2xl">{key}</AppText>
               )}

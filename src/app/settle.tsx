@@ -1,4 +1,4 @@
-import * as Haptics from 'expo-haptics';
+import { triggerHaptic } from '@/lib/haptics';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -10,23 +10,25 @@ import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Numpad } from '@/components/ui/numpad';
 import { settleLedger, settleNet } from '@/db/services';
-import { FinanceError, bucketRemaining } from '@/lib/accounting';
-import { pickDefaultAccountId } from '@/lib/defaults';
+import { FinanceError } from '@/lib/accounting';
+import { resolveDefaultAccountId } from '@/lib/defaults';
 import type { ImpactRow } from '@/lib/impact';
 import { netOf, planNetSettlement } from '@/lib/ledger';
 import { formatAmountInput, formatINR, parseAmountInput, toRupees } from '@/lib/money';
+import { Typography } from '@/constants/typography';
 import { applyKey } from '@/lib/numpad';
 import { useBudgetStore } from '@/store/budget-store';
+import { useSettingsStore } from '@/store/settings';
 
 export default function SettleRoute() {
   return (
-    <BottomSheet>
+    <BottomSheet scroll={false}>
       <Settle />
     </BottomSheet>
   );
 }
 
-type BucketChoice = 'origin' | number;
+type CategoryChoice = 'origin' | number;
 
 function Settle() {
   const close = useSheetClose();
@@ -37,7 +39,7 @@ function Settle() {
   const person = useBudgetStore((s) => s.people.find((p) => p.id === personId));
   const ledger = useBudgetStore((s) => s.ledgerEntries);
   const accounts = useBudgetStore((s) => s.accounts);
-  const buckets = useBudgetStore((s) => s.buckets);
+  const categories = useBudgetStore((s) => s.categories);
   const transactions = useBudgetStore((s) => s.transactions);
 
   // Open entries in scope. A person-level settle covers BOTH directions so opposing entries
@@ -52,7 +54,7 @@ function Settle() {
         id: e.id,
         direction: e.direction,
         remaining: e.remainingAmount,
-        originBucketId: e.originBucketId,
+        originCategoryId: e.originCategoryId,
         createdAt: e.createdAt,
       })),
     [entries],
@@ -65,18 +67,18 @@ function Settle() {
 
   const [raw, setRaw] = useState(() => (owed > 0 ? String(toRupees(owed)) : ''));
   const [pristine, setPristine] = useState(true); // first keypress replaces the pre-filled full amount
-  const [accountId, setAccountId] = useState<number | null>(() => pickDefaultAccountId(transactions, accounts));
-  const [bucketChoice, setBucketChoice] = useState<BucketChoice>('origin');
+  const [accountId, setAccountId] = useState<number | null>(() => resolveDefaultAccountId(useSettingsStore.getState().settings.defaultAccountMode, transactions, accounts));
+  const [categoryChoice, setCategoryChoice] = useState<CategoryChoice>('origin');
   const [error, setError] = useState<string | null>(null);
 
   const amount = clearOnly ? 0 : parseAmountInput(raw);
   const account = accounts.find((a) => a.id === accountId);
 
-  const originBucketNames = useMemo(() => {
+  const originCategoryNames = useMemo(() => {
     const cashSide = lent ? 'lent' : 'borrowed';
-    const ids = new Set(entries.filter((e) => e.direction === cashSide).map((e) => e.originBucketId).filter((id): id is number => id !== null));
-    return [...ids].map((id) => buckets.find((b) => b.id === id)?.name).filter(Boolean) as string[];
-  }, [entries, buckets, lent]);
+    const ids = new Set(entries.filter((e) => e.direction === cashSide).map((e) => e.originCategoryId).filter((id): id is number => id !== null));
+    return [...ids].map((id) => categories.find((b) => b.id === id)?.name).filter(Boolean) as string[];
+  }, [entries, categories, lent]);
 
   // Live preview using the exact planner the database write uses.
   const preview = useMemo<{ rows: ImpactRow[]; problem?: string }>(() => {
@@ -86,48 +88,48 @@ function Settle() {
         entries: netEntries,
         amount,
         accountBalance: account.balance,
-        buckets: new Map(buckets.map((b) => [b.id, { monthlyLimit: b.monthlyLimit, currentSpent: b.currentSpent }])),
-        bucketOverrideId: bucketChoice !== 'origin' ? bucketChoice : null,
+        categories: new Map(categories.map((b) => [b.id, { monthlyLimit: b.monthlyLimit, currentSpent: b.currentSpent }])),
+        categoryOverrideId: categoryChoice !== 'origin' ? categoryChoice : null,
       });
       const rows: ImpactRow[] = [];
       if (plan.finalAccountBalance !== account.balance) {
         rows.push({ kind: 'account', label: account.name, before: account.balance, after: plan.finalAccountBalance, suffix: '' });
       }
-      // one row per credited bucket: first "before" → last "after"
-      const byBucket = new Map<number, { before: number; after: number }>();
+      // one row per credited category: first "before" → last "after"
+      const byCategory = new Map<number, { before: number; after: number }>();
       for (const a of plan.allocations) {
-        if (a.bucketId === null || a.bucketRemainingBefore === null || a.bucketRemainingAfter === null) continue;
-        const cur = byBucket.get(a.bucketId);
-        byBucket.set(a.bucketId, { before: cur?.before ?? a.bucketRemainingBefore, after: a.bucketRemainingAfter });
+        if (a.categoryId === null || a.categoryRemainingBefore === null || a.categoryRemainingAfter === null) continue;
+        const cur = byCategory.get(a.categoryId);
+        byCategory.set(a.categoryId, { before: cur?.before ?? a.categoryRemainingBefore, after: a.categoryRemainingAfter });
       }
-      for (const [id, v] of byBucket) {
-        rows.push({ kind: 'bucket', label: buckets.find((b) => b.id === id)?.name ?? 'Bucket', before: v.before, after: v.after, suffix: 'left' });
+      for (const [id, v] of byCategory) {
+        rows.push({ kind: 'category', label: categories.find((b) => b.id === id)?.name ?? 'Category', before: v.before, after: v.after, suffix: 'left' });
       }
       return { rows };
     } catch (e) {
       if (e instanceof FinanceError) return { rows: [], problem: e.message };
       throw e;
     }
-  }, [amount, account, netEntries, buckets, bucketChoice]);
+  }, [amount, account, netEntries, categories, categoryChoice]);
 
   const canSave = amount !== null && !!account && !preview.problem && entries.length > 0;
 
   const save = () => {
     if (amount === null || !account) return;
     try {
-      const override = bucketChoice !== 'origin' ? bucketChoice : null;
+      const override = categoryChoice !== 'origin' ? categoryChoice : null;
       const single = entryId !== undefined ? entries[0] : undefined;
       // "Mark paid" on one entry stays entry-level; everything else settles the person's NET balance.
       const tx = single
-        ? settleLedger({ personId, direction: single.direction, amount, accountId: account.id, bucketOverrideId: override, entryId })
-        : settleNet({ personId, amount, accountId: account.id, bucketOverrideId: override });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        ? settleLedger({ personId, direction: single.direction, amount, accountId: account.id, categoryOverrideId: override, entryId })
+        : settleNet({ personId, amount, accountId: account.id, categoryOverrideId: override });
+      triggerHaptic('success');
       const { refresh, showImpact } = useBudgetStore.getState();
       refresh();
       showImpact(tx.id);
       close();
     } catch (e) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      triggerHaptic('error');
       setError(e instanceof FinanceError ? e.message : 'Couldn’t save that. Please try again.');
     }
   };
@@ -173,7 +175,7 @@ function Settle() {
       <ScrollView className="flex-shrink" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {clearOnly ? null : (
           <View className="items-center px-5 pb-2 pt-4">
-            <AppText adjustsFontSizeToFit numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }} className={`font-bold text-5xl ${raw === '' ? 'text-border' : 'text-ink'}`}>
+            <AppText adjustsFontSizeToFit numberOfLines={1} style={[Typography.figureBold, { lineHeight: 60 }]} className={`font-bold text-5xl ${raw === '' ? 'text-border' : 'text-ink'}`}>
               ₹{formatAmountInput(raw)}
             </AppText>
             <View className="mt-3 flex-row">
@@ -212,7 +214,7 @@ function Settle() {
                   label={a.name}
                   selected={a.id === accountId}
                   onPress={() => setAccountId(a.id)}
-                  trailing={<AppText className={`text-xs ${a.id === accountId ? 'text-canvas/70' : 'text-muted'}`}>{formatINR(a.balance)}</AppText>}
+                  trailing={<AppText className={`text-xs ${a.id === accountId ? 'text-textOnInverse/70' : 'text-muted'}`}>{formatINR(a.balance)}</AppText>}
                 />
               ))}
             </ScrollView>
@@ -226,18 +228,18 @@ function Settle() {
             </AppText>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-5" className="flex-grow-0">
               <Chip
-                label={originBucketNames.length > 0 ? `Original · ${originBucketNames.join(', ')}` : 'Original bucket'}
-                selected={bucketChoice === 'origin'}
-                onPress={() => setBucketChoice('origin')}
+                label={originCategoryNames.length > 0 ? `Original · ${originCategoryNames.join(', ')}` : 'Original category'}
+                selected={categoryChoice === 'origin'}
+                onPress={() => setCategoryChoice('origin')}
               />
-              {buckets.map((b) => (
+              {categories.map((b) => (
                 <Chip
                   key={b.id}
                   label={b.name}
                   dotColor={b.color}
-                  selected={bucketChoice === b.id}
-                  onPress={() => setBucketChoice(b.id)}
-                  trailing={<AppText className={`text-xs ${bucketChoice === b.id ? 'text-canvas/70' : 'text-muted'}`}>{formatINR(bucketRemaining(b))} left</AppText>}
+                  selected={categoryChoice === b.id}
+                  onPress={() => setCategoryChoice(b.id)}
+                  trailing={<AppText className={`text-xs ${categoryChoice === b.id ? 'text-textOnInverse/70' : 'text-muted'}`}>{b.monthlyLimit === null ? `${formatINR(b.currentSpent)} spent` : `${formatINR(b.monthlyLimit - b.currentSpent)} left`}</AppText>}
                 />
               ))}
             </ScrollView>

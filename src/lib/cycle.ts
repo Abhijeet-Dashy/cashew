@@ -1,5 +1,5 @@
 /**
- * Budget cycles. A bucket's cycle starts on its `resetDay` (1–28, local time) and runs until
+ * Budget cycles. A category's cycle starts on its `resetDay` (1–28, local time) and runs until
  * the same day next month. Pure date math; "today" counts as a day of the cycle.
  */
 

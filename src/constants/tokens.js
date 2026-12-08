@@ -14,13 +14,19 @@ const colors = {
   ink: '#F5F5F5', // numbers & titles
   muted: '#8A8A8E', // metadata & timestamps
 
+  // Inverse pair — light/white controls (primary buttons, selected pills, the + button).
+  // ALWAYS use these two together: whatever sits on `surfaceInverse` (label, icon) must be
+  // `textOnInverse`, never `ink`, `canvas` or an inherited colour.
+  surfaceInverse: '#F5F5F5',
+  textOnInverse: '#050505',
+
   // Semantic signals — reserved strictly for financial meaning
   inflow: '#10B981', // inflows / owed to you
   outflow: '#EF4444', // outflows / you owe
   alert: '#F59E0B', // burn-rate alerts
 };
 
-/** Desaturated pastel tints for bucket / category chips and icon badges. */
+/** Desaturated pastel tints for category chips and icon badges. */
 const pastels = {
   sage: '#9DB8A3',
   lavender: '#B3A7D6',
@@ -37,12 +43,19 @@ const radii = {
   pill: 999,
 };
 
-/** Inter weights are separate font families on native, so each weight is its own token. */
+/**
+ * Weights are separate font families on native, so each weight is its own token.
+ * UI text is Plus Jakarta Sans; figures are Fraunces; metadata is IBM Plex Mono
+ * (see `typography.ts` for how the last three are applied).
+ */
 const fonts = {
-  regular: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semibold: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
+  regular: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  semibold: 'PlusJakartaSans_600SemiBold',
+  bold: 'PlusJakartaSans_700Bold',
+  figure: 'Fraunces_600SemiBold',
+  figureBold: 'Fraunces_700Bold',
+  mono: 'IBMPlexMono_500Medium',
 };
 
 module.exports = { colors, pastels, radii, fonts };

@@ -1,5 +1,5 @@
-import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -13,8 +13,12 @@ import { Screen } from '@/components/ui/screen';
 import { Colors } from '@/constants/theme';
 import { cashEvents, cashSummary, dailyCumulativeNet, monthlyNetTrend, spendEvents, spendSummary } from '@/lib/analytics';
 import { monthRange } from '@/lib/cycle';
-import { burnAlerts } from '@/lib/safe-to-spend';
+import { OTHER_CATEGORY, rollUpTotals } from '@/lib/stream-detail';
+import { accountItems, burnAlerts, categoryItem } from '@/lib/safe-to-spend';
+import { EdgeScrims } from '@/components/edge-scrims';
+import { SettingsButton } from '@/components/settings-button';
 import { useBudgetStore } from '@/store/budget-store';
+import { useSettingsStore } from '@/store/settings';
 import { useNow } from '@/store/use-now';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -22,8 +26,9 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export default function InsightsScreen() {
   const transactions = useBudgetStore((s) => s.transactions);
   const settlements = useBudgetStore((s) => s.settlements);
-  const buckets = useBudgetStore((s) => s.buckets);
+  const categories = useBudgetStore((s) => s.categories);
   const accounts = useBudgetStore((s) => s.accounts);
+  const resetDay = useSettingsStore((s) => s.settings.cycleResetDay);
   const now = useNow();
 
   const [offset, setOffset] = useState(0); // months back from the current month
@@ -48,15 +53,17 @@ export default function InsightsScreen() {
   }, [transactions, settlements, year, month0, isCurrent, now]);
 
   const canGoBack = Number.isFinite(model.earliest) && new Date(model.earliest).getTime() < model.range.start;
-  const alerts = isCurrent ? burnAlerts(buckets, now) : [];
+  const alerts = isCurrent ? burnAlerts([...categories.map(categoryItem), ...accountItems(accounts, resetDay)], now) : [];
   const hasData = transactions.some((t) => t.type !== 'transfer');
 
-  const bucketRows = buckets
-    .map((b) => ({ b, net: model.spend.byBucket.get(b.id) ?? 0 }))
-    .filter((x) => x.net !== 0)
-    .sort((x, y) => y.net - x.net);
-  const maxBucket = Math.max(1, ...bucketRows.map((x) => Math.max(0, x.net)));
-  const positiveTotal = bucketRows.reduce((sum, x) => sum + Math.max(0, x.net), 0);
+  // Sub-category spend is added into its parent once, so each parent shows its true total.
+  const categoryRows = rollUpTotals(model.spend.byCategory, categories)
+    .filter((x) => x.total !== 0)
+    .map((x) => ({ b: x.category, net: x.total }));
+  // Spend whose category was deleted still counts — show it rather than letting the rows undershoot the total.
+  if (model.spend.uncategorized !== 0) categoryRows.push({ b: { ...OTHER_CATEGORY, name: 'Uncategorised' }, net: model.spend.uncategorized });
+  const maxCategory = Math.max(1, ...categoryRows.map((x) => Math.max(0, x.net)));
+  const positiveTotal = categoryRows.reduce((sum, x) => sum + Math.max(0, x.net), 0);
 
   const accountRows = accounts
     .map((a) => ({ a, flow: model.cash.byAccount.get(a.id) }))
@@ -64,6 +71,7 @@ export default function InsightsScreen() {
   const maxFlow = Math.max(1, ...accountRows.flatMap((x) => [x.flow?.in ?? 0, x.flow?.out ?? 0]));
 
   return (
+    <View className="flex-1 bg-canvas">
     <Screen title="Insights" subtitle="How your money is moving">
       <View className="mb-6 flex-row items-center justify-between">
         <Pressable
@@ -72,9 +80,9 @@ export default function InsightsScreen() {
           disabled={!canGoBack}
           onPress={() => setOffset((o) => o + 1)}
           className={`h-10 w-10 items-center justify-center rounded-full border border-border bg-surface active:opacity-70 ${canGoBack ? '' : 'opacity-30'}`}>
-          <Ionicons name="chevron-back" size={18} color={Colors.ink} />
+          <MaterialCommunityIcons name="chevron-left" size={18} color={Colors.ink} />
         </Pressable>
-        <AppText className="font-semibold">
+        <AppText variant="meta" className="text-sm text-ink">
           {MONTHS[month0]} {year}
         </AppText>
         <View className="flex-row gap-2">
@@ -84,15 +92,9 @@ export default function InsightsScreen() {
             disabled={isCurrent}
             onPress={() => setOffset((o) => Math.max(0, o - 1))}
             className={`h-10 w-10 items-center justify-center rounded-full border border-border bg-surface active:opacity-70 ${isCurrent ? 'opacity-30' : ''}`}>
-            <Ionicons name="chevron-forward" size={18} color={Colors.ink} />
+            <MaterialCommunityIcons name="chevron-right" size={18} color={Colors.ink} />
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Export and backup"
-            onPress={() => router.push('/backup')}
-            className="h-10 w-10 items-center justify-center rounded-full border border-border bg-surface active:opacity-70">
-            <Ionicons name="download-outline" size={18} color={Colors.ink} />
-          </Pressable>
+          <SettingsButton />
         </View>
       </View>
 
@@ -122,7 +124,7 @@ export default function InsightsScreen() {
               </View>
             </View>
             <AppText variant="caption" className="mt-3">
-              Repayments you receive are credited back. Transfers between your own accounts or buckets never count.
+              Repayments you receive are credited back. Transfers between your own accounts or categories never count.
             </AppText>
           </Card>
 
@@ -149,15 +151,15 @@ export default function InsightsScreen() {
             Where it went
           </AppText>
           <Card className="mb-6">
-            {bucketRows.length === 0 ? (
+            {categoryRows.length === 0 ? (
               <AppText variant="caption">No spending in {MONTHS[month0]}.</AppText>
             ) : (
-              bucketRows.map(({ b, net }) => (
+              categoryRows.map(({ b, net }) => (
                 <HBarRow
                   key={b.id}
                   label={b.name}
                   paise={net}
-                  fraction={Math.max(0, net) / maxBucket}
+                  fraction={Math.max(0, net) / maxCategory}
                   color={b.color}
                   note={net > 0 && positiveTotal > 0 ? `${Math.round((net * 100) / positiveTotal)}% of spending` : net < 0 ? 'More paid back than spent' : undefined}
                 />
@@ -205,5 +207,9 @@ export default function InsightsScreen() {
         </>
       )}
     </Screen>
+
+    {/* content dissolves into the canvas under the status bar and above the floating dock */}
+    <EdgeScrims />
+    </View>
   );
 }

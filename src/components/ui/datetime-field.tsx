@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Platform, Pressable, View } from 'react-native';
 
@@ -14,7 +14,7 @@ export function DateTimeField({ value, onChange }: DateTimeFieldProps) {
   if (Platform.OS === 'ios') {
     return (
       <View className="flex-row items-center gap-2">
-        <Ionicons name="time-outline" size={18} color={Colors.muted} />
+        <MaterialCommunityIcons name="clock-outline" size={18} color={Colors.muted} />
         <DateTimePicker
           value={value}
           mode="datetime"
@@ -52,7 +52,7 @@ export function DateTimeField({ value, onChange }: DateTimeFieldProps) {
       accessibilityLabel="Change date and time"
       onPress={openPicker}
       className="h-10 flex-row items-center gap-2 self-start rounded-full border border-border bg-surface px-4 active:opacity-70">
-      <Ionicons name="time-outline" size={16} color={Colors.muted} />
+      <MaterialCommunityIcons name="clock-outline" size={16} color={Colors.muted} />
       <AppText variant="caption" className="text-ink">
         {formatWhen(value.getTime())}
       </AppText>

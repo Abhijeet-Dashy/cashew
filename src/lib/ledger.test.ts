@@ -85,89 +85,89 @@ describe('ledger status and balances', () => {
 
 describe('settlement planning', () => {
   const food = { monthlyLimit: r(5000), currentSpent: r(3800) }; // ₹1,200 left
-  const buckets = new Map([[1, food], [2, { monthlyLimit: r(2000), currentSpent: r(500) }]]);
+  const categories = new Map([[1, food], [2, { monthlyLimit: r(2000), currentSpent: r(500) }]]);
 
-  test('spec example: Friend A repays ₹300 of ₹750 — credits UPI and the origin bucket', () => {
+  test('spec example: Friend A repays ₹300 of ₹750 — credits UPI and the origin category', () => {
     const plan = planSettlement({
       direction: 'lent',
-      entries: [{ id: 10, remaining: r(750), originBucketId: 1 }],
+      entries: [{ id: 10, remaining: r(750), originCategoryId: 1 }],
       amount: r(300),
       accountBalance: r(10400),
-      buckets,
+      categories,
     });
     const [a] = plan.allocations;
     assert.equal(plan.allocations.length, 1);
     assert.equal(a?.newRemaining, r(450));
     assert.equal(plan.finalAccountBalance, r(10700));
-    assert.equal(plan.finalBucketSpent.get(1), r(3500));
+    assert.equal(plan.finalCategorySpent.get(1), r(3500));
     // UPI ₹10,400 → ₹10,700 | Food ₹1,200 → ₹1,500 left
     assert.deepEqual(summarizeSettlement(plan), {
       accountBalanceBefore: r(10400),
       accountBalanceAfter: r(10700),
-      bucketId: 1,
-      bucketRemainingBefore: r(1200),
-      bucketRemainingAfter: r(1500),
+      categoryId: 1,
+      categoryRemainingBefore: r(1200),
+      categoryRemainingAfter: r(1500),
     });
   });
 
-  test('credit can be redirected to a different bucket', () => {
+  test('credit can be redirected to a different category', () => {
     const plan = planSettlement({
       direction: 'lent',
-      entries: [{ id: 10, remaining: r(750), originBucketId: 1 }],
+      entries: [{ id: 10, remaining: r(750), originCategoryId: 1 }],
       amount: r(300),
       accountBalance: 0,
-      buckets,
-      bucketOverrideId: 2,
+      categories,
+      categoryOverrideId: 2,
     });
-    assert.equal(plan.finalBucketSpent.get(2), r(200));
-    assert.ok(!plan.finalBucketSpent.has(1), 'origin bucket is left alone');
-    assert.equal(summarizeSettlement(plan).bucketId, 2);
+    assert.equal(plan.finalCategorySpent.get(2), r(200));
+    assert.ok(!plan.finalCategorySpent.has(1), 'origin category is left alone');
+    assert.equal(summarizeSettlement(plan).categoryId, 2);
   });
 
-  test('cash basis: repaying a borrowed ₹400 moves the account AND the bucket together', () => {
+  test('cash basis: repaying a borrowed ₹400 moves the account AND the category together', () => {
     const plan = planSettlement({
       direction: 'borrowed',
-      entries: [{ id: 11, remaining: r(400), originBucketId: 1 }],
+      entries: [{ id: 11, remaining: r(400), originCategoryId: 1 }],
       amount: r(400),
       accountBalance: r(10000),
-      buckets,
+      categories,
     });
     assert.equal(plan.finalAccountBalance, r(9600));
-    assert.equal(plan.finalBucketSpent.get(1), r(3800) + r(400)); // Food charged now, ₹1,200 → ₹800 left
+    assert.equal(plan.finalCategorySpent.get(1), r(3800) + r(400)); // Food charged now, ₹1,200 → ₹800 left
     assert.deepEqual(summarizeSettlement(plan), {
       accountBalanceBefore: r(10000),
       accountBalanceAfter: r(9600),
-      bucketId: 1,
-      bucketRemainingBefore: r(1200),
-      bucketRemainingAfter: r(800),
+      categoryId: 1,
+      categoryRemainingBefore: r(1200),
+      categoryRemainingAfter: r(800),
     });
     assert.equal(plan.allocations[0]?.newRemaining, 0);
   });
 
-  test('a borrowed repayment can be charged to a different bucket than the original', () => {
+  test('a borrowed repayment can be charged to a different category than the original', () => {
     const plan = planSettlement({
       direction: 'borrowed',
-      entries: [{ id: 11, remaining: r(400), originBucketId: 1 }],
+      entries: [{ id: 11, remaining: r(400), originCategoryId: 1 }],
       amount: r(100),
       accountBalance: r(1000),
-      buckets,
-      bucketOverrideId: 2,
+      categories,
+      categoryOverrideId: 2,
     });
-    assert.equal(plan.finalBucketSpent.get(2), r(600));
-    assert.ok(!plan.finalBucketSpent.has(1));
+    assert.equal(plan.finalCategorySpent.get(2), r(600));
+    assert.ok(!plan.finalCategorySpent.has(1));
   });
 
   test('a repayment is applied oldest-first across entries', () => {
     const plan = planSettlement({
       direction: 'lent',
       entries: [
-        { id: 1, remaining: r(100), originBucketId: 1 },
-        { id: 2, remaining: r(200), originBucketId: 1 },
-        { id: 3, remaining: r(300), originBucketId: 2 },
+        { id: 1, remaining: r(100), originCategoryId: 1 },
+        { id: 2, remaining: r(200), originCategoryId: 1 },
+        { id: 3, remaining: r(300), originCategoryId: 2 },
       ],
       amount: r(250),
       accountBalance: 0,
-      buckets,
+      categories,
     });
     assert.deepEqual(plan.allocations.map((a) => [a.entryId, a.amount, a.newRemaining]), [
       [1, r(100), 0],
@@ -176,94 +176,94 @@ describe('settlement planning', () => {
     // snapshots chain: each allocation starts where the previous one ended
     assert.equal(plan.allocations[1]?.accountBefore, r(100));
     assert.equal(plan.finalAccountBalance, r(250));
-    assert.equal(plan.finalBucketSpent.get(1), r(3800) - r(250));
+    assert.equal(plan.finalCategorySpent.get(1), r(3800) - r(250));
   });
 
-  test('credits across different origin buckets leave the bucket summary empty but keep per-entry detail', () => {
+  test('credits across different origin categories leave the category summary empty but keep per-entry detail', () => {
     const plan = planSettlement({
       direction: 'lent',
       entries: [
-        { id: 1, remaining: r(100), originBucketId: 1 },
-        { id: 2, remaining: r(100), originBucketId: 2 },
+        { id: 1, remaining: r(100), originCategoryId: 1 },
+        { id: 2, remaining: r(100), originCategoryId: 2 },
       ],
       amount: r(200),
       accountBalance: 0,
-      buckets,
+      categories,
     });
-    assert.equal(summarizeSettlement(plan).bucketId, null);
-    assert.deepEqual(plan.allocations.map((a) => a.bucketId), [1, 2]);
+    assert.equal(summarizeSettlement(plan).categoryId, null);
+    assert.deepEqual(plan.allocations.map((a) => a.categoryId), [1, 2]);
   });
 
-  test('over-paying, empty ledgers and unknown buckets are rejected', () => {
-    const base = { direction: 'lent' as const, accountBalance: 0, buckets };
-    assert.throws(() => planSettlement({ ...base, entries: [{ id: 1, remaining: 100, originBucketId: 1 }], amount: 101 }), /more than what’s owed/);
-    assert.throws(() => planSettlement({ ...base, entries: [{ id: 1, remaining: 0, originBucketId: 1 }], amount: 1 }), /Nothing is owed/);
-    assert.throws(() => planSettlement({ ...base, entries: [{ id: 1, remaining: 100, originBucketId: 99 }], amount: 50 }), /no longer exists/);
-    assert.throws(() => planSettlement({ ...base, entries: [{ id: 1, remaining: 100, originBucketId: 1 }], amount: 0 }), FinanceError);
+  test('over-paying, empty ledgers and unknown categories are rejected', () => {
+    const base = { direction: 'lent' as const, accountBalance: 0, categories };
+    assert.throws(() => planSettlement({ ...base, entries: [{ id: 1, remaining: 100, originCategoryId: 1 }], amount: 101 }), /more than what’s owed/);
+    assert.throws(() => planSettlement({ ...base, entries: [{ id: 1, remaining: 0, originCategoryId: 1 }], amount: 1 }), /Nothing is owed/);
+    assert.throws(() => planSettlement({ ...base, entries: [{ id: 1, remaining: 100, originCategoryId: 99 }], amount: 50 }), /no longer exists/);
+    assert.throws(() => planSettlement({ ...base, entries: [{ id: 1, remaining: 100, originCategoryId: 1 }], amount: 0 }), FinanceError);
   });
 
   describe('net settlement (ledger-only offset, then cash)', () => {
     // Food ₹100 limit. Lent ₹5 charged ₹5 when logged; borrowed ₹10 charged NOTHING.
     const food = new Map([[1, { monthlyLimit: r(100), currentSpent: r(5) }]]);
-    const lentEntry = { id: 1, direction: 'lent' as const, remaining: r(5), originBucketId: 1, createdAt: 1 };
-    const borrowedEntry = { id: 2, direction: 'borrowed' as const, remaining: r(10), originBucketId: 1, createdAt: 2 };
+    const lentEntry = { id: 1, direction: 'lent' as const, remaining: r(5), originCategoryId: 1, createdAt: 1 };
+    const borrowedEntry = { id: 2, direction: 'borrowed' as const, remaining: r(10), originCategoryId: 1, createdAt: 2 };
 
     test('₹5 lent vs ₹10 borrowed, pay ₹5: offset is ledger-only; the cash moves UPI and Food together', () => {
-      const plan = planNetSettlement({ entries: [lentEntry, borrowedEntry], amount: r(5), accountBalance: r(95), buckets: food });
+      const plan = planNetSettlement({ entries: [lentEntry, borrowedEntry], amount: r(5), accountBalance: r(95), categories: food });
       assert.equal(plan.cashDirection, 'borrowed');
       assert.equal(plan.offsetTotal, r(5));
       assert.deepEqual(plan.offsets, [{ lentEntryId: 1, borrowedEntryId: 2, amount: r(5) }]);
       assert.equal(plan.finalAccountBalance, r(90));
-      assert.equal(plan.finalBucketSpent.get(1), r(10)); // Food ₹95 → ₹90 left, from the cash leg only
+      assert.equal(plan.finalCategorySpent.get(1), r(10)); // Food ₹95 → ₹90 left, from the cash leg only
       assert.deepEqual([...plan.finalRemaining], [[1, 0], [2, 0]]);
       assert.deepEqual(summarizeSettlement(plan), {
         accountBalanceBefore: r(95),
         accountBalanceAfter: r(90),
-        bucketId: 1,
-        bucketRemainingBefore: r(95),
-        bucketRemainingAfter: r(90),
+        categoryId: 1,
+        categoryRemainingBefore: r(95),
+        categoryRemainingAfter: r(90),
       });
     });
 
-    test('the offset step alone never moves an account or a bucket', () => {
+    test('the offset step alone never moves an account or a category', () => {
       const plan = planNetSettlement({
         entries: [lentEntry, { ...borrowedEntry, remaining: r(5) }],
         amount: 0,
         accountBalance: r(95),
-        buckets: food,
+        categories: food,
       });
       assert.equal(plan.cashDirection, null);
       assert.equal(plan.cash, null);
       assert.equal(plan.finalAccountBalance, r(95));
-      assert.equal(plan.finalBucketSpent.size, 0);
+      assert.equal(plan.finalCategorySpent.size, 0);
       assert.deepEqual([...plan.finalRemaining], [[1, 0], [2, 0]]);
-      assert.ok(plan.allocations.every((a) => a.bucketId === null && a.accountBefore === a.accountAfter));
+      assert.ok(plan.allocations.every((a) => a.categoryId === null && a.accountBefore === a.accountAfter));
     });
 
-    test('Sequence B: lent ₹20, borrowed ₹10, receive net ₹10 → account and bucket both credited', () => {
+    test('Sequence B: lent ₹20, borrowed ₹10, receive net ₹10 → account and category both credited', () => {
       const plan = planNetSettlement({
         entries: [{ ...lentEntry, remaining: r(20) }, { ...borrowedEntry, remaining: r(10) }],
         amount: r(10),
         accountBalance: r(80),
-        buckets: new Map([[1, { monthlyLimit: r(100), currentSpent: r(20) }]]),
+        categories: new Map([[1, { monthlyLimit: r(100), currentSpent: r(20) }]]),
       });
       assert.equal(plan.cashDirection, 'lent');
       assert.equal(plan.finalAccountBalance, r(90));
-      assert.equal(plan.finalBucketSpent.get(1), r(10)); // Food ₹80 → ₹90 left
+      assert.equal(plan.finalCategorySpent.get(1), r(10)); // Food ₹80 → ₹90 left
       assert.deepEqual([...plan.finalRemaining], [[1, 0], [2, 0]]);
     });
 
     test('partial cash leaves the remainder open; offsets are oldest-first across entries', () => {
       const plan = planNetSettlement({
         entries: [
-          { id: 1, direction: 'lent', remaining: r(3), originBucketId: 1, createdAt: 1 },
-          { id: 2, direction: 'lent', remaining: r(4), originBucketId: 1, createdAt: 2 },
-          { id: 3, direction: 'borrowed', remaining: r(5), originBucketId: 1, createdAt: 3 },
-          { id: 4, direction: 'borrowed', remaining: r(10), originBucketId: 1, createdAt: 4 },
+          { id: 1, direction: 'lent', remaining: r(3), originCategoryId: 1, createdAt: 1 },
+          { id: 2, direction: 'lent', remaining: r(4), originCategoryId: 1, createdAt: 2 },
+          { id: 3, direction: 'borrowed', remaining: r(5), originCategoryId: 1, createdAt: 3 },
+          { id: 4, direction: 'borrowed', remaining: r(10), originCategoryId: 1, createdAt: 4 },
         ],
         amount: r(3),
         accountBalance: r(50),
-        buckets: food,
+        categories: food,
       });
       // lent 7 vs borrowed 15 → offset 7, leaving ₹8 you owe; pay ₹3 of it
       assert.equal(plan.offsetTotal, r(7));
@@ -275,21 +275,21 @@ describe('settlement planning', () => {
       assert.equal(plan.finalRemaining.get(3), 0);
       assert.equal(plan.finalRemaining.get(4), r(5)); // 10 − 2 offset − 3 cash
       assert.equal(plan.finalAccountBalance, r(47));
-      assert.equal(plan.finalBucketSpent.get(1), r(5) + r(3)); // only the ₹3 cash charges Food
+      assert.equal(plan.finalCategorySpent.get(1), r(5) + r(3)); // only the ₹3 cash charges Food
     });
 
-    test('with one side only it is a plain settlement; borrowed now charges the bucket', () => {
-      const plan = planNetSettlement({ entries: [borrowedEntry], amount: r(10), accountBalance: r(95), buckets: food });
+    test('with one side only it is a plain settlement; borrowed now charges the category', () => {
+      const plan = planNetSettlement({ entries: [borrowedEntry], amount: r(10), accountBalance: r(95), categories: food });
       assert.equal(plan.offsetTotal, 0);
       assert.equal(plan.finalAccountBalance, r(85));
-      assert.equal(plan.finalBucketSpent.get(1), r(15));
+      assert.equal(plan.finalCategorySpent.get(1), r(15));
     });
 
     test('over-paying, nothing owed and zero-with-no-offset are rejected', () => {
-      assert.throws(() => planNetSettlement({ entries: [lentEntry, borrowedEntry], amount: r(6), accountBalance: 0, buckets: food }), /more than what’s owed/);
-      assert.throws(() => planNetSettlement({ entries: [], amount: r(1), accountBalance: 0, buckets: food }), /Nothing is owed/);
-      assert.throws(() => planNetSettlement({ entries: [borrowedEntry], amount: 0, accountBalance: 0, buckets: food }), /Enter an amount/);
-      assert.throws(() => planNetSettlement({ entries: [lentEntry], amount: -1, accountBalance: 0, buckets: food }), FinanceError);
+      assert.throws(() => planNetSettlement({ entries: [lentEntry, borrowedEntry], amount: r(6), accountBalance: 0, categories: food }), /more than what’s owed/);
+      assert.throws(() => planNetSettlement({ entries: [], amount: r(1), accountBalance: 0, categories: food }), /Nothing is owed/);
+      assert.throws(() => planNetSettlement({ entries: [borrowedEntry], amount: 0, accountBalance: 0, categories: food }), /Enter an amount/);
+      assert.throws(() => planNetSettlement({ entries: [lentEntry], amount: -1, accountBalance: 0, categories: food }), FinanceError);
     });
 
     test('settlementFlow tells cash in, cash out and pure offsets apart', () => {
@@ -300,16 +300,16 @@ describe('settlement planning', () => {
     });
   });
 
-  test('total money is conserved: account gain equals bucket credit for a lent repayment', () => {
+  test('total money is conserved: account gain equals category credit for a lent repayment', () => {
     const plan = planSettlement({
       direction: 'lent',
-      entries: [{ id: 1, remaining: r(750), originBucketId: 1 }],
+      entries: [{ id: 1, remaining: r(750), originCategoryId: 1 }],
       amount: r(300),
       accountBalance: r(100),
-      buckets,
+      categories,
     });
     const accountDelta = plan.finalAccountBalance - r(100);
-    const bucketDelta = food.currentSpent - (plan.finalBucketSpent.get(1) ?? 0);
-    assert.equal(accountDelta, bucketDelta);
+    const categoryDelta = food.currentSpent - (plan.finalCategorySpent.get(1) ?? 0);
+    assert.equal(accountDelta, categoryDelta);
   });
 });

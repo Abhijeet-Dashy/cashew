@@ -27,7 +27,7 @@ export function EmptyState({ glyph, title, message, actionLabel, onAction }: Emp
       <AppText variant="caption" className="mb-8 text-center leading-5">
         {message}
       </AppText>
-      {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} className="self-stretch" /> : null}
+      {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} className="self-stretch" wrapperClassName="self-stretch" /> : null}
     </View>
   );
 }
